@@ -211,104 +211,384 @@ class TestReversiPlay
 			if($var == $oldVar){								echo " - [OK] setCurStsMsg() SUCCESS\n";$curCnt++;}
 			else												echo " - [Error] setCurStsMsg() FAILUR ". $var. "\n";
 
-			// *** Method TEST *** //
-			$testObj = new ReversiPlay();
-
-			$callback1 = function($title , $msg){echo "ViewMsgDlg : ". $title. " ". $msg. "\n";};
-			$testObj->getViewMsgDlg()->add($callback1);
-
-			$callback2 = function($y, $x, $sts, $bk, $text){echo "DrawSingle : ". $y. " ". $x. " ". $sts. " ". $bk. " ". $text. "\n";};
-			$testObj->getDrawSingle()->add($callback2);
-
-			$callback3 = function($text){echo "CurColMsg : ". $text. "\n";};
-			$testObj->getCurColMsg()->add($callback3);
-
-			$callback4 = function($text){echo "CurStsMsg : ". $text. "\n";};
-			$testObj->getCurStsMsg()->add($callback4);
-
-			$callback5 = function($time){echo "Wait : ". $time. "\n";};
-			$testObj->getWait()->add($callback5);
-
 			// *** TEST CASE 28 *** //
-			$testObj->reversiPlay(0,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] reversiPlay() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] reversiPlay() $cmpCnt / $execCnt FAILUR \n";
+			// リセット時は盤面描画と情報消去で各座標が2回通知されることを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 0, 0);
+			$draws = $this->eventsOf($events, "draw");
+			$coordinates = array();
+			foreach ($draws as $event) {
+				$coordinates[$event[1] . "," . $event[2]] = true;
+			}
+			$resetOk = count($draws) === 128 && count($coordinates) === 64;
+			$resetOk = $resetOk && $play->getmCurColor() === 1 && $play->getmPlayLock() === 0;
+			$resetOk = $resetOk && in_array(array("sts", "プレイヤー1 = 2 プレイヤー2 = 2"), $this->eventsOf($events, "sts"), true);
+			if ($resetOk) {
+				echo " - [OK] reset() two-pass drawing SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] reset expected 128 draws, 64 coordinates, black turn, 2:2 and unlocked; got ". count($draws). ", ". count($coordinates). ", ". $play->getmCurColor(). ", ". $play->getmPlayLock(). " FAILUR \n";
+			}
 
 			// *** TEST CASE 29 *** //
-			$testObj->reversiPlayEnd();$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] reversiPlayEnd() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] reversiPlayEnd() $cmpCnt / $execCnt FAILUR \n";
+			// 初期盤で合法手は1手進み、違法手は盤・手番・履歴を変えないことを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 0, 0);
+			$board = $play->getmReversi();
+			$before = $board->getHistoryCnt();
+			$events = array();
+			$play->reversiPlay(2, 4);
+			$placed = false;
+			$flipped = false;
+			foreach ($this->eventsOf($events, "draw") as $event) {
+				if ($event[1] === 2 && $event[2] === 4 && $event[3] === 1) {
+					$placed = true;
+				}
+				if ($event[1] === 3 && $event[2] === 4 && $event[3] === 1) {
+					$flipped = true;
+				}
+			}
+			$legalOk = $board->getHistoryCnt() === $before + 1 && $play->getmCurColor() === 2 && $placed && $flipped;
+			if ($legalOk) {
+				echo " - [OK] reversiPlay() legal move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] legal move expected history ". ($before + 1). ", white turn, placed (2,4) and flipped (3,4); got ". $board->getHistoryCnt(). ", ". $play->getmCurColor(). ", ". (int)$placed. ", ". (int)$flipped. " FAILUR \n";
+			}
+			$allCnt++;
+			$events = array();
+			$before = $board->getHistoryCnt();
+			$snapshot = $board->getmMasuSts();
+			$play->reversiPlay(0, 0);
+			$illegalOk = in_array(array("dlg", "エラー", "そのマスには置けません。"), $events, true);
+			$illegalOk = $illegalOk && $board->getHistoryCnt() === $before;
+			$illegalOk = $illegalOk && $board->getmMasuSts() === $snapshot && $play->getmCurColor() === 2;
+			if ($illegalOk) {
+				echo " - [OK] reversiPlay() illegal move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] illegal move expected unchanged board/turn/history and error dialog; got history ". $board->getHistoryCnt(). ", turn ". $play->getmCurColor(). " FAILUR \n";
+			}
 
 			// *** TEST CASE 30 *** //
-			$testObj->reversiPlayPass(ReversiConst::$REVERSI_STS_BLACK);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] reversiPlayPass() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] reversiPlayPass() $cmpCnt / $execCnt FAILUR \n";
+			// CPU応手が停止せず、手がない時はパス通知または終局を記録することを確認する。
+			$allCnt++;
+			$violations = 0;
+			$turns = 0;
+			$finished = 0;
+			$games = 0;
+			$seedLimits = array(20, 20, 2);
+			foreach ($seedLimits as $kind => $seedLimit) {
+				for ($seed = 0; $seed < $seedLimit; $seed++) {
+					srand($seed);
+					$events = array();
+					$play = $this->newPlay($events, 0, $kind, 1, 0, 0);
+					$board = $play->getmReversi();
+					$guard = 0;
+					while ($play->getmGameEndSts() === 0 && $guard < 130) {
+						$guard++;
+						$legal = array();
+						for ($y = 0; $y < 8; $y++) {
+							for ($x = 0; $x < 8; $x++) {
+								if ($board->getMasuStsEna(1, $y, $x) !== 0) {
+									$legal[] = array($y, $x);
+								}
+							}
+						}
+						if (count($legal) === 0) {
+							$play->reversiPlay(0, 0);
+							continue;
+						}
+						$move = $legal[0];
+						$history = $board->getHistoryCnt();
+						$eventStart = count($events);
+						$play->reversiPlay($move[0], $move[1]);
+						$turns++;
+						if ($board->getHistoryCnt() < $history + 2) {
+							$passOrEnd = $play->getmGameEndSts() === 1;
+							foreach (array_slice($events, $eventStart) as $event) {
+								if ($event[0] === "dlg" && $event[2] === "CPUはパスです。") {
+									$passOrEnd = true;
+								}
+							}
+							if (!$passOrEnd) {
+								$violations++;
+							}
+						}
+					}
+					if ($play->getmGameEndSts() === 1) {
+						$finished++;
+					}
+					$games++;
+				}
+			}
+			if ($violations === 0 && $turns > 0 && $finished === $games && $games === 42) {
+				echo " - [OK] reversiPlayCpu() deterministic seeds SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] CPU expected zero violations, turns > 0 and 42 finished games; got ". $violations. ", ". $turns. ", ". $finished. "/". $games. " FAILUR \n";
+			}
+
+			// 人間が白番なら、乱数に関わらずCPUの黒が必ず初手を打ってから始まることを確認する。
+			$allCnt++;
+			$openings = 0;
+			for ($seed = 0; $seed < 100; $seed++) {
+				srand($seed);
+				$events = array();
+				$play = $this->newPlay($events, 0, 0, 2, 0, 0);
+				if ($play->getmReversi()->getHistoryCnt() === 1) {
+					$openings++;
+				}
+			}
+			if ($openings === 100) {
+				echo " - [OK] reset() CPU opening move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] CPU opening expected 100 of 100 games; got ". $openings. " FAILUR \n";
+			}
+
+			// CPU戦の着手後、設定した思考時間の待ちが通知されることを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 0, 0, 1, 0, 0);
+			$play->getmSetting()->setmPlayCpuInterVal(321);
+			$events = array();
+			$play->reversiPlay(2, 4);
+			if (in_array(array("wait", 321), $events, true)) {
+				echo " - [OK] CPU wait notification SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] expected a 321 msec wait; got ". json_encode($this->eventsOf($events, "wait")). " FAILUR \n";
+			}
 
 			// *** TEST CASE 31 *** //
-			$testObj->drawUpdate(ReversiConst::$DEF_ASSIST_ON);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] drawUpdate() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] drawUpdate() $cmpCnt / $execCnt FAILUR \n";
+			// 強いCPUの着手後に保存された解析値が複製盤の再解析結果と一致することを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 2, 1, 0, 0);
+			$play->reversiPlay(2, 4);
+			$board = $play->getmReversi();
+			$copy = unserialize(serialize($board));
+			$copy->AnalysisReversi(0, 0);
+			$match = true;
+			$nonzero = false;
+			for ($i = 0; $i < $copy->getPointCnt(2); $i++) {
+				$point = $copy->getPoint(2, $i);
+				$actual = $copy->getPointAnz(2, $point->gety(), $point->getx());
+				$stored = $board->getPointAnz(2, $point->gety(), $point->getx());
+				if ($actual->getGoodPoint() !== $stored->getGoodPoint() || $actual->getBadPoint() !== $stored->getBadPoint()) {
+					$match = false;
+				}
+				if ($actual->getGoodPoint() !== 0 || $actual->getBadPoint() !== 0) {
+					$nonzero = true;
+				}
+			}
+			if ($match && $nonzero) {
+				echo " - [OK] hard analysis after move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] analysis expected matching nonzero values; got match=". (int)$match. " nonzero=". (int)$nonzero. " FAILUR \n";
+			}
 
 			// *** TEST CASE 32 *** //
-			$testObj->drawUpdateForcibly(ReversiConst::$DEF_ASSIST_ON);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] drawUpdateForcibly() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] drawUpdateForcibly() $cmpCnt / $execCnt FAILUR \n";
+			// アシスト消去は文字列0で全座標に先行し、ONの合法手描画は消去後に届くことを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 1, 0);
+			$events = array();
+			$play->reversiPlay(2, 4);
+			$erasures = array();
+			$normalMove = false;
+			foreach ($events as $index => $event) {
+				if ($event[0] === "draw" && $event[5] === "0") {
+					$erasures[$event[1] . "," . $event[2]] = $index;
+				}
+				if ($event[0] === "draw" && $event[1] === 2 && $event[2] === 4 && is_int($event[5])) {
+					$normalMove = $index;
+				}
+			}
+			$assistOn = count($erasures) === 64 && $normalMove !== false;
+			$assistOn = $assistOn && max($erasures) < $normalMove;
+			$events = array();
+			$offPlay = $this->newPlay($events, 1, 0, 1, 0, 0);
+			$events = array();
+			$offPlay->reversiPlay(2, 4);
+			$assistOff = true;
+			foreach ($events as $event) {
+				if ($event[0] === "draw" && $event[5] === "0") {
+					$assistOff = false;
+				}
+			}
+			if ($assistOn && $assistOff) {
+				echo " - [OK] assist erase ordering SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] assist expected 64 erasures before integer move and no OFF erasures; got ". count($erasures). ", ". json_encode($normalMove). ", ". (int)$assistOff. " FAILUR \n";
+			}
 
 			// *** TEST CASE 33 *** //
-			$testObj->reset();$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] reset() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] reset() $cmpCnt / $execCnt FAILUR \n";
+			// 黒が最後の合法手を打つと白がパスし、対戦人数に応じた文言が記録されることを確認する。
+			$allCnt++;
+			$passMessages = array();
+			$diagram = array(".WB.....", "........", "........", "........", "........", "........", "........", ".WBBBBBB");
+			foreach (array(1, 0) as $mode) {
+				$events = array();
+				$play = $this->newPlay($events, $mode, 0, 1, 0, 0);
+				$this->setBoardFromDiagram($play->getmReversi(), $diagram);
+				$events = array();
+				$play->reversiPlay(0, 0);
+				$expected = $mode === 1 ? "プレイヤー2はパスです。" : "CPUはパスです。";
+				$passMessages[] = in_array(array("dlg", "", $expected), $events, true);
+			}
+			$events = array();
+			$humanPass = $this->newPlay($events, 0, 0, 2, 0, 0);
+			$humanPass->reversiPlayPass(2);
+			$passMessages[] = in_array(array("dlg", "", "あなたはパスです。"), $events, true);
+			if ($passMessages === array(true, true, true)) {
+				echo " - [OK] reversiPlayPass() both sides SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] pass expected player2, CPU and you messages; got ". json_encode($passMessages). " FAILUR \n";
+			}
 
 			// *** TEST CASE 34 *** //
-			$testObj->gameEndAnimExec();$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] gameEndAnimExec() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] gameEndAnimExec() $cmpCnt / $execCnt FAILUR \n";
+			// 規定盤からの終局枚数と二人対戦・一人対戦それぞれの勝者全文を確認する。
+			$allCnt++;
+			$endResults = array();
+			foreach (array(1, 0) as $mode) {
+				$events = array();
+				$play = $this->newPlay($events, $mode, 0, 1, 0, 0);
+				$this->setBoardFromDiagram($play->getmReversi(), array_merge(array(".WBBBBBB"), array_fill(0, 7, "BBBBBBBB")));
+				$events = array();
+				$play->reversiPlay(0, 0);
+				$expected = "プレイヤー1 = 64 プレイヤー2 = 0". ($mode === 1 ? "プレイヤー1の勝ちです。" : "あなたの勝ちです。");
+				$endResults[] = in_array(array("dlg", "ゲーム終了", $expected), $events, true) && $play->getmGameEndSts() === 1;
+			}
+			$events = array();
+			$loss = $this->newPlay($events, 0, 0, 1, 0, 0);
+			$this->setBoardFromDiagram($loss->getmReversi(), array("WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "BWWWWWWW"));
+			$loss->setmCurColor(1);
+			$loss->reversiPlayEnd();
+			$endResults[] = in_array(array("dlg", "ゲーム終了", "プレイヤー1 = 1 プレイヤー2 = 63あなたの負けです。"), $events, true);
+			$events = array();
+			$draw = $this->newPlay($events, 1, 0, 1, 0, 0);
+			$this->setBoardFromDiagram($draw->getmReversi(), array("BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW"));
+			$draw->reversiPlayEnd();
+			$endResults[] = in_array(array("dlg", "ゲーム終了", "プレイヤー1 = 32 プレイヤー2 = 32引き分けです。"), $events, true);
+			if ($endResults === array(true, true, true, true)) {
+				echo " - [OK] reversiPlayEnd() results SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] end messages expected exact 64:0 win, loss and 32:32 draw; got ". json_encode($endResults). " FAILUR \n";
+			}
 
 			// *** TEST CASE 35 *** //
-			$testObj->sendDrawMsg(0,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] sendDrawMsg() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] sendDrawMsg() $cmpCnt / $execCnt FAILUR \n";
+			// 終了アニメーションが63対1を保ち、手番と枚数表示を消去して再表示することを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 0, 1);
+			$this->setBoardFromDiagram($play->getmReversi(), array("WBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB"));
+			$events = array();
+			$play->reversiPlayEnd();
+			$colErase = array_search(array("col", ""), $events, true);
+			$stsErase = array_search(array("sts", ""), $events, true);
+			$colAgain = false;
+			$stsAgain = false;
+			foreach ($events as $index => $event) {
+				if ($event[0] === "col" && $event[1] !== "" && $index > $colErase) {
+					$colAgain = true;
+				}
+				if ($event[0] === "sts" && $event[1] !== "" && $index > $stsErase) {
+					$stsAgain = true;
+				}
+			}
+			$animOk = $play->getmReversi()->getBetCnt(1) === 63 && $play->getmReversi()->getBetCnt(2) === 1;
+			$animOk = $animOk && $colErase !== false && $stsErase !== false && $colAgain && $stsAgain;
+			if ($animOk) {
+				echo " - [OK] gameEndAnimExec() counts and redisplay SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] animation expected 63:1 and erased then restored displays; got ". $play->getmReversi()->getBetCnt(1). ":". $play->getmReversi()->getBetCnt(2). " FAILUR \n";
+			}
 
 			// *** TEST CASE 36 *** //
-			$testObj->sendDrawInfoMsg(0,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			$cmpCnt++;
-			if($execCnt == $cmpCnt){							echo " - [OK] sendDrawInfoMsg() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] sendDrawInfoMsg() $cmpCnt / $execCnt FAILUR \n";
+			// セッション復元後も設定・盤・手番が保たれ、次の合法手を通知することを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 2, 1, 0, 0);
+			$play->reversiPlay(2, 4);
+			$board = $play->getmReversi();
+			$history = $board->getHistoryCnt();
+			$copy = unserialize(serialize($play));
+			$same = $copy->getmCurColor() === $play->getmCurColor();
+			$same = $same && $copy->getmSetting()->getmType() === 2;
+			$same = $same && $copy->getmReversi()->getmMasuSts() === $board->getmMasuSts();
+			$same = $same && $copy->getmReversi()->getHistoryCnt() === $history;
+			$events2 = array();
+			$this->attachEvents($copy, $events2);
+			$point = $copy->getmReversi()->getPoint(2, 0);
+			$copy->reversiPlay($point->gety(), $point->getx());
+			if ($same && $copy->getmReversi()->getHistoryCnt() === $history + 1 && count($this->eventsOf($events2, "draw")) > 0) {
+				echo " - [OK] session serialization and resumed move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] restored session expected next history ". ($history + 1). "; got ". $copy->getmReversi()->getHistoryCnt(). " FAILUR \n";
+			}
+
+			// *** TEST CASE 37 *** //
+			// Delegateは登録順に呼び出し、最後の戻り値を返し、削除した関数を呼ばないことを確認する。
+			$allCnt++;
+			$delegate = new Delegate();
+			$seen = array();
+			$one = function($value) use (&$seen) {
+				$seen[] = "a" . $value;
+				return "first";
+			};
+			$two = function($value) use (&$seen) {
+				$seen[] = "b" . $value;
+				return "last";
+			};
+			$delegate->add($one)->add($two);
+			$returned = $delegate("!");
+			$delegate->remove($one);
+			$delegate("?");
+			if ($returned === "last" && $seen === array("a!", "b!", "b?")) {
+				echo " - [OK] Delegate add/invoke/remove SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] Delegate expected [a!,b!,b?] and last return; got ". json_encode($seen). ", ". json_encode($returned). " FAILUR \n";
+			}
+
+			// *** TEST CASE 38 *** //
+			// 強制再描画は情報表示または消去も含め、各座標を2周して通知することを確認する。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 0, 0);
+			$events = array();
+			$play->drawUpdateForcibly(0);
+			$draws = $this->eventsOf($events, "draw");
+			$coordinates = array();
+			foreach ($draws as $event) {
+				$coordinates[$event[1] . "," . $event[2]] = true;
+			}
+			$fullDrawOk = count($draws) === 128 && count($coordinates) === 64;
+			$events = array();
+			$play->sendDrawMsg(0, 0);
+			$singleOk = count($this->eventsOf($events, "draw")) === 1;
+			$events = array();
+			$play->sendDrawInfoMsg(0, 0);
+			$infoOk = count($this->eventsOf($events, "draw")) === 1;
+			$events = array();
+			$play->drawUpdate(0);
+			$updateOk = count($this->eventsOf($events, "col")) > 0 && count($this->eventsOf($events, "sts")) > 0;
+			if ($fullDrawOk && $singleOk && $infoOk && $updateOk) {
+				echo " - [OK] drawing and message dispatch SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] draw expected 128/64 coordinates, single/info and labels; got ". count($draws). ", ". count($coordinates). ", ". (int)$singleOk. ", ". (int)$infoOk. ", ". (int)$updateOk. " FAILUR \n";
+			}
 
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
@@ -318,6 +598,45 @@ class TestReversiPlay
 		if($curCnt == $allCnt) $result = "SUCCESS";
 		echo "[TestReversiPlay] End $curCnt / $allCnt ". $result. "\n\n";
 	}
+	private function newPlay(&$events, $mode, $type, $player, $assist, $anim)
+	{
+		$play = new ReversiPlay();
+		$setting = new ReversiSetting();
+		$setting->setmMode($mode);$setting->setmType($type);$setting->setmPlayer($player);$setting->setmAssist($assist);$setting->setmMasuCnt(8);$setting->setmGameSpd(0);$setting->setmEndAnim($anim);
+		$play->setmSetting($setting);
+		$this->attachEvents($play, $events);
+		$play->reset();
+		return $play;
+	}
+
+
+	private function setBoardFromDiagram($board, $diagram)
+	{
+		for ($y = 0; $y < 8; $y++) {
+			for ($x = 0; $x < 8; $x++) {
+				$cell = $diagram[$y][$x];
+				$status = $cell === "B" ? 1 : ($cell === "W" ? 2 : 0);
+				$board->setMasuStsForcibly($status, $y, $x);
+			}
+		}
+		$board->AnalysisReversi(0, 0);
+		$board->AnalysisReversi(0, 0);
+	}
+
+	private function attachEvents($play, &$events)
+	{
+		$play->setViewMsgDlg(new Delegate());$play->getViewMsgDlg()->add(function($title,$msg)use(&$events){$events[]=array("dlg",$title,$msg);});
+		$play->setDrawSingle(new Delegate());$play->getDrawSingle()->add(function($y,$x,$sts,$bk,$text)use(&$events){$events[]=array("draw",$y,$x,$sts,$bk,$text);});
+		$play->setCurColMsg(new Delegate());$play->getCurColMsg()->add(function($text)use(&$events){$events[]=array("col",$text);});
+		$play->setCurStsMsg(new Delegate());$play->getCurStsMsg()->add(function($text)use(&$events){$events[]=array("sts",$text);});
+		$play->setWait(new Delegate());$play->getWait()->add(function($time)use(&$events){$events[]=array("wait",$time);});
+	}
+
+	private function eventsOf($events, $type)
+	{
+		return array_values(array_filter($events,function($event)use($type){return $event[0]==$type;}));
+	}
+
 }
 
 ?>
