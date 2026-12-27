@@ -1,0 +1,17 @@
+.PHONY: run test lint hooks-test check
+
+PORT ?= 8080
+
+run:
+	PORT=$(PORT) bash .claude/scripts/serve.sh
+
+test:
+	bash .claude/scripts/run-tests.sh
+
+lint:
+	bash .claude/scripts/lint.sh
+
+hooks-test:
+	@for t in .claude/hooks/*.test.sh; do bash "$$t" || exit $$?; done
+
+check: lint test hooks-test
