@@ -82,3 +82,5 @@ TensorFlow を使って、CPU の AI を更新したいと考えています。
 ## ライセンス
 
 [MIT](LICENSE)
+
+同梱しているライブラリは、それぞれのライセンスに従います。`scripts/debuglib.php` は LGPL 2.1 以降です。
