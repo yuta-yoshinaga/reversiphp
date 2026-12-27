@@ -38,7 +38,7 @@ Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (s
 
 ## Git and deployment
 
-The default branch and pull request target are `develop`. A merged pull request targeting `develop` or `master` triggers Heroku deployment through `.github/workflows/deploy.yml`. The site at https://reversiphp.herokuapp.com/ returned 404 on 2026-12-27; production availability is unverified. Do not change the deploy workflow without explicit instruction. Pushes and merges require explicit user instruction in the current session.
+The default branch and pull request target are `develop`. `.github/workflows/deploy.yml` deploys to Heroku when a pull request into `develop` or `master` is merged, and it also contains the release step for `master`. It has been disabled in the GitHub Actions settings since 2026-12-27 because https://reversiphp.herokuapp.com/ returned 404. Check its state with `gh workflow list --all`; do not re-enable or change it without explicit instruction. Pushes and merges require explicit user instruction in the current session.
 
 Use Conventional Commits: `<type>[optional scope]: <description>`.
 
