@@ -365,14 +365,10 @@ class TestReversi
 				$rows = array_map('implode', $grid);
 				$t = $this->boardFromDiagram($rows);
 				$r = $t->setMasuSts($black, 3, 3);
-				$actualBoard = $this->boardToDiagram($t);
-				$blackCount = 0;
-				$whiteCount = 0;
-				foreach ($actualBoard as $row) {
-					$blackCount += substr_count($row, 'B');
-					$whiteCount += substr_count($row, 'W');
+				for ($i = 0; $i <= 2; $i++) {
+					$grid[3 + $d[0] * $i][3 + $d[1] * $i] = 'B';
 				}
-				$valid = $r === 0 && $blackCount === 4 && $whiteCount === 1;
+				$valid = $r === 0 && $this->boardToDiagram($t) === array_map('implode', $grid);
 				$directionActual[] = $valid;
 				$directionOk = $directionOk && $valid;
 			}
@@ -442,8 +438,13 @@ class TestReversi
 				$check($name.'の解析は盤不変', $this->boardToDiagram($t) === $case[1], $case[1], $this->boardToDiagram($t));
 			}
 
-			// 四隅の隣に置いた駒は、端まで自分の駒なら安全 (1)、相手の駒が続けば角を取られる (0)。
-			$corners = array(array(0,1,0,2), array(1,7,2,7), array(7,6,7,5), array(6,0,5,0));
+			// 角の隣 12 マス (四隅の縦・横・斜め) に置いた駒は、端まで自分の駒なら安全 (1)、相手の駒が続けば角を取られる (0)。
+			$corners = array(
+				array(0,1,0,2), array(1,0,2,0), array(1,1,2,2),
+				array(0,6,0,5), array(1,7,2,7), array(1,6,2,5),
+				array(7,1,7,2), array(6,0,5,0), array(6,1,5,2),
+				array(7,6,7,5), array(6,7,5,7), array(6,6,5,5)
+			);
 			foreach ($corners as $c) {
 				$t = $this->boardFromDiagram($this->emptyDiagram());
 				$t->setMasuStsForcibly($black, $c[0], $c[1]);
