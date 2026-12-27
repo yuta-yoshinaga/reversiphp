@@ -87,13 +87,14 @@
 	// メソッドパラメータ取得と分岐
 	////////////////////////////////////////////////////////////////////////////////
 	$param_func = "";
-	if(isset($_POST["func"]))				$param_func = $_POST["func"];
-	else									return_error('parameter error!');
+	if(array_key_exists("func", $_POST))	$param_func = $_POST["func"];
+	else							return_error('parameter error!');
 
+	if(!is_string($param_func)) return_error('func 指定が不正です。');
 	if($param_func == 'setSetting')			setSetting($reversiPlay);
 	else if($param_func == 'reset')			reset2($reversiPlay);
 	else if($param_func == 'reversiPlay')	reversiPlay($reversiPlay);
-	else									return_error('func 指定が不正です。 '. $param_func);
+	else									return_error('func 指定が不正です。');
 
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			JSON 形式出力関数
@@ -122,7 +123,11 @@
 	///
 	////////////////////////////////////////////////////////////////////////////////
 	function return_error($result){
+		http_response_code(400);
+		header('Content-Type: text/plain; charset=UTF-8');
 		echo($result);
+		session_write_close();
+		exit;
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -178,6 +183,10 @@
 		else					return_json('パラメータが不正です。');
 		if(isset($_POST["x"]))	$param_x = $_POST["x"];
 		else					return_json('パラメータが不正です。');
+		if(!is_string($param_y) || preg_match('/\A[0-9]{1,2}\z/', $param_y) !== 1) return_json('パラメータが不正です。');
+		if(!is_string($param_x) || preg_match('/\A[0-9]{1,2}\z/', $param_x) !== 1) return_json('パラメータが不正です。');
+		$param_y = (int)$param_y;
+		$param_x = (int)$param_x;
 		$AjUtilObj = new CAjaxUtility();
 		$AjUtilObj->setmreversiPlay($reversiPlay);
 		$res = $AjUtilObj->reversiPlay($param_y,$param_x);
@@ -233,24 +242,7 @@
 		{
 			global $callbacks;
 
-			$settng = new ReversiSetting();
-			$settng->setmMode($data['mMode']);
-			$settng->setmType($data['mType']);
-			$settng->setmPlayer($data['mPlayer']);
-			$settng->setmAssist($data['mAssist']);
-			$settng->setmGameSpd($data['mGameSpd']);
-			$settng->setmEndAnim($data['mEndAnim']);
-			$settng->setmMasuCntMenu($data['mMasuCntMenu']);
-			$settng->setmMasuCnt($data['mMasuCnt']);
-			$settng->setmPlayCpuInterVal($data['mPlayCpuInterVal']);
-			$settng->setmPlayDrawInterVal($data['mPlayDrawInterVal']);
-			$settng->setmEndDrawInterVal($data['mEndDrawInterVal']);
-			$settng->setmEndInterVal($data['mEndInterVal']);
-			$settng->setmTheme($data['mTheme']);
-			$settng->setmPlayerColor1($data['mPlayerColor1']);
-			$settng->setmPlayerColor2($data['mPlayerColor2']);
-			$settng->setmBackGroundColor($data['mBackGroundColor']);
-			$settng->setmBorderColor($data['mBorderColor']);
+			$settng = ReversiSetting::fromRequest($data);
 
 			$callbacks = array();
 			$this->_mreversiPlay->setmSetting($settng);

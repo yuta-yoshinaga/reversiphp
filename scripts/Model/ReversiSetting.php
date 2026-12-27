@@ -111,6 +111,55 @@ class ReversiSetting
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			リクエストデータから設定を生成
+	///	@fn				fromRequest($data)
+	///	@param[in]		$data		設定データ(連想配列形式)
+	///	@return		検証済み設定
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	///
+	////////////////////////////////////////////////////////////////////////////////
+	public static function fromRequest($data)
+	{
+		$setting = new ReversiSetting();
+		if(!is_array($data)) return $setting;
+
+		$integerRules = array(
+			'mMode' => array(0, 1), 'mType' => array(0, 2), 'mPlayer' => array(1, 2),
+			'mAssist' => array(0, 1), 'mGameSpd' => array(0, 2), 'mEndAnim' => array(0, 1),
+			'mMasuCntMenu' => array(0, 5), 'mMasuCnt' => array(6, 16),
+			'mPlayCpuInterVal' => array(0, 10000), 'mPlayDrawInterVal' => array(0, 10000),
+			'mEndDrawInterVal' => array(0, 10000), 'mEndInterVal' => array(0, 10000)
+		);
+		$integerSetters = array(
+			'mMode' => 'setmMode', 'mType' => 'setmType', 'mPlayer' => 'setmPlayer',
+			'mAssist' => 'setmAssist', 'mGameSpd' => 'setmGameSpd', 'mEndAnim' => 'setmEndAnim',
+			'mMasuCntMenu' => 'setmMasuCntMenu', 'mMasuCnt' => 'setmMasuCnt',
+			'mPlayCpuInterVal' => 'setmPlayCpuInterVal', 'mPlayDrawInterVal' => 'setmPlayDrawInterVal',
+			'mEndDrawInterVal' => 'setmEndDrawInterVal', 'mEndInterVal' => 'setmEndInterVal'
+		);
+		foreach($integerRules as $key => $range){
+			if(!array_key_exists($key, $data)) continue;
+			$value = $data[$key];
+			if(is_int($value)) $number = $value;
+			else if(is_string($value) && preg_match('/\A[0-9]{1,9}\z/', $value) === 1) $number = (int)$value;
+			else continue;
+			if($key == 'mMasuCnt'){
+				if(in_array($number, array(6, 8, 10, 12, 14, 16), true)) $setting->setmMasuCnt($number);
+			}else if($number >= $range[0] && $number <= $range[1]){
+				$setter = $integerSetters[$key];
+				$setting->$setter($number);
+			}
+		}
+		if(array_key_exists('mTheme', $data) && is_string($data['mTheme']) && preg_match('/\A[A-Za-z0-9]{1,32}\z/', $data['mTheme']) === 1) $setting->setmTheme($data['mTheme']);
+		$colorSetters = array('mPlayerColor1' => 'setmPlayerColor1', 'mPlayerColor2' => 'setmPlayerColor2', 'mBackGroundColor' => 'setmBackGroundColor', 'mBorderColor' => 'setmBorderColor');
+		foreach($colorSetters as $key => $setter){
+			if(array_key_exists($key, $data) && is_string($data[$key]) && preg_match('/\A#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?\z/', $data[$key]) === 1) $setting->$setter($data[$key]);
+		}
+		return $setting;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			デストラクタ
 	///	@fn				__destruct()
 	///	@return			ありません
