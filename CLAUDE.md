@@ -1,0 +1,51 @@
+# ReversiPHP
+
+## Overview
+
+ReversiPHP is a plain PHP Reversi web application. `composer.json` requires only `ext-mbstring`; it does not pin a PHP version. Framework, PHPUnit, static analysis, formatting, and coverage tooling are not configured.
+
+The browser loads `index.html`; `js/func.js` sends jQuery POST requests to `scripts/Controller/index.php` for `setSetting`, `reset`, and `reversiPlay`. The controller loads the session's `ReversiPlay` object and returns delegate events as JSON `callbacks`: `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, `CurStsMsg`, and `Wait`. `scripts/Model/ReversiPlay.php` manages turns and CPU play; `scripts/Model/Reversi.php` implements board rules; `scripts/Model/ReversiAnz.php` holds the values of `Reversi::AnalysisReversi()`, which only the tests call. Supporting model files are `scripts/Model/ReversiSetting.php`, `scripts/Model/ReversiConst.php`, `scripts/Model/ReversiPoint.php`, and `scripts/Model/ReversiHistory.php`. `ReversiPlay` uses `ReversiSearch` for strong CPU moves with `CPU_SEARCH_BUDGET` work units per move, not time.
+
+Settings are stored in browser `localStorage`. `ReversiPlay::__sleep()` defines what is saved in the PHP session; review it when adding properties. `index.html` loads `js/func.min.js` and `js/ReversiSetting.min.js`, so edits to their source files do not reach the page until the minified files are regenerated. After editing JavaScript, regenerate the minified files with `bash .claude/scripts/minify.sh`; CI checks them with `--check`.
+
+## Commands and tests
+
+```sh
+bash .claude/scripts/lint.sh
+bash .claude/scripts/minify.sh
+bash .claude/scripts/run-tests.sh
+for t in .claude/hooks/*.test.sh; do bash "$t" || exit $?; done
+PORT=8080 bash .claude/scripts/serve.sh
+docker pull php:8.5-cli-alpine
+```
+
+`make` targets are optional aliases; Make may not be installed in every environment.
+
+Use `.claude/scripts/php.sh` as the PHP entry point. It uses host PHP when present, otherwise the already available `php:8.5-cli-alpine` Docker image. It never pulls automatically; install that image with `docker pull php:8.5-cli-alpine`. If neither PHP nor the image is available, it exits 127. The host PHP version is not fixed by the project.
+
+Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 7). Do not update the tracked, old `scripts/Test/result.txt`.
+
+Available Make targets are `test`, `lint`, `hooks-test`, `check`, `minify`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. All cases pass on PHP 8.4 and 8.5 with zero diagnostics.
+
+Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (staged PHP syntax and the test suite) only inspect commands that start with `git commit`.
+
+## Development rules
+
+- Keep tests deterministic. `scripts/Model/ReversiPlay.php` uses `rand()` for CPU moves. Arrange board states directly with the confirmed `Reversi::setMasuStsForcibly()` method instead of relying on random play.
+- Preserve the existing tab indentation, `///` comment headers, and each file's current line endings. Check line endings with `git ls-files --eol`; many files use CRLF.
+- `scripts/` contains application code, not helper scripts. Put development helpers under `.claude/scripts/`.
+- API documentation is generated from `Doxygen/Doxyfile.doxy` by `.github/workflows/pages.yml` and published on every push to `develop`. Do not commit generated `_site/`. Published API documentation: https://yuta-yoshinaga.github.io/reversiphp/
+- CodeQL checks JavaScript and GitHub Actions; it does not support PHP.
+
+## Git
+
+The default branch and pull request target are `develop`. There is no application deployment or release workflow. Pushes and merges require explicit user instruction in the current session.
+
+Use Conventional Commits: `<type>[optional scope]: <description>`.
+
+## Skill routing
+
+- Pull request preparation and landing: `land-pr`.
+- Mutation testing: `mutation-proof`.
+- Review tests for assertions that can pass without checking behavior: `vacuous-test-hunter` agent.
+- No coverage gate is configured.

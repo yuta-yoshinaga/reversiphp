@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  hook-tests:
+    name: Hook Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run hook tests
+        run: |
+          set -euo pipefail
+          found=0
+          for t in .claude/hooks/*.test.sh; do
+            [ -e "$t" ] || continue
+            found=$((found + 1))
+            bash "$t" | tee -a /tmp/hook-test-out
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "no hook tests were found" >&2
+            exit 1
+          fi
+          skipped=$(grep -c '^skip ' /tmp/hook-test-out 2>/dev/null || true)
+          if [ "${skipped:-0}" -gt 0 ]; then
+            echo "note: $skipped test file(s) skipped -- they verified nothing here"
+          fi
+      - name: Check minified scripts
+        run: bash .claude/scripts/minify.sh --check
+  php:
+    name: "PHP ${{ matrix.php }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.4", "8.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+          coverage: none
+      - run: bash .claude/scripts/lint.sh
+      - run: bash .claude/scripts/run-tests.sh

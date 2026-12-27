@@ -990,7 +990,7 @@ class Reversi
 	public function getMasuSts($y, $x)
 	{
 		$ret = -1;
-		if ($this->checkPara($y, 0, $this->_mMasuCnt) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt) == 0) $ret = $this->_mMasuSts[$y][$x];
+		if ($this->checkPara($y, 0, $this->_mMasuCnt - 1) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt - 1) == 0) $ret = $this->_mMasuSts[$y][$x];
 		return $ret;
 	}
 
@@ -1007,7 +1007,7 @@ class Reversi
 	public function getMasuStsOld($y, $x)
 	{
 		$ret = -1;
-		if ($this->checkPara($y, 0, $this->_mMasuCnt) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt) == 0) $ret = $this->_mMasuStsOld[$y][$x];
+		if ($this->checkPara($y, 0, $this->_mMasuCnt - 1) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt - 1) == 0) $ret = $this->_mMasuStsOld[$y][$x];
 		return $ret;
 	}
 
@@ -1025,7 +1025,7 @@ class Reversi
 	public function getMasuStsEna($color, $y, $x)
 	{
 		$ret = 0;
-		if ($this->checkPara($y, 0, $this->_mMasuCnt) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt) == 0) {
+		if ($this->checkPara($y, 0, $this->_mMasuCnt - 1) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt - 1) == 0) {
 			if ($color == ReversiConst::$REVERSI_STS_BLACK) $ret = $this->_mMasuStsEnaB[$y][$x];
 			else $ret = $this->_mMasuStsEnaW[$y][$x];
 		}
@@ -1046,7 +1046,7 @@ class Reversi
 	public function getMasuStsCnt($color, $y, $x)
 	{
 		$ret = -1;
-		if ($this->checkPara($y, 0, $this->_mMasuCnt) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt) == 0) {
+		if ($this->checkPara($y, 0, $this->_mMasuCnt - 1) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt - 1) == 0) {
 			if ($color == ReversiConst::$REVERSI_STS_BLACK) $ret = $this->_mMasuStsCntB[$y][$x];
 			else $ret = $this->_mMasuStsCntW[$y][$x];
 		}
@@ -1180,7 +1180,7 @@ class Reversi
 	public function getPoint($color, $num)
 	{
 		$ret = NULL;
-		if ($this->checkPara($num, 0, ($this->_mMasuCnt * $this->_mMasuCnt)) == 0) {
+		if ($this->checkPara($num, 0, ($this->_mMasuCnt * $this->_mMasuCnt) - 1) == 0) {
 			if ($color == ReversiConst::$REVERSI_STS_BLACK) $ret = $this->_mMasuPointB[$num];
 			else $ret = $this->_mMasuPointW[$num];
 		}
@@ -1238,7 +1238,7 @@ class Reversi
 	public function getPassEna($color, $y, $x)
 	{
 		$ret = 0;
-		if ($this->checkPara($y, 0, $this->_mMasuCnt) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt) == 0) {
+		if ($this->checkPara($y, 0, $this->_mMasuCnt - 1) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt - 1) == 0) {
 			if ($color == ReversiConst::$REVERSI_STS_BLACK) $ret = $this->_mMasuStsPassB[$y][$x];
 			else $ret = $this->_mMasuStsPassW[$y][$x];
 		}
@@ -1257,7 +1257,7 @@ class Reversi
 	public function getHistory($num)
 	{
 		$ret = NULL;
-		if ($this->checkPara($num, 0, ($this->_mMasuCnt * $this->_mMasuCnt)) == 0) {
+		if ($this->checkPara($num, 0, ($this->_mMasuCnt * $this->_mMasuCnt) - 1) == 0) {
 			$ret = $this->_mMasuHist[$num];
 		}
 		return $ret;
@@ -1292,7 +1292,7 @@ class Reversi
 	public function getPointAnz($color, $y, $x)
 	{
 		$ret = NULL;
-		if ($this->checkPara($y, 0, $this->_mMasuCnt) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt) == 0) {
+		if ($this->checkPara($y, 0, $this->_mMasuCnt - 1) == 0 && $this->checkPara($x, 0, $this->_mMasuCnt - 1) == 0) {
 			if ($color == ReversiConst::$REVERSI_STS_BLACK) $ret = $this->_mMasuStsAnzB[$y][$x];
 			else $ret = $this->_mMasuStsAnzW[$y][$x];
 		}
