@@ -267,243 +267,245 @@ class TestReversi
 			else												echo " - [Error] setmMasuHist() FAILUR ". $var. "\n";
 
 			// *** Method TEST *** //
-			// *** TEST CASE 42 *** //
-			$testObj = new Reversi(ReversiConst::$DEF_MASU_CNT_MAX_VAL,ReversiConst::$DEF_MASU_CNT_MAX_VAL);
-			$testObj->reset();$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
+			$check = function($name, $ok, $expected, $actual) use (&$curCnt, &$allCnt) {
+				$allCnt++;
+				if ($ok) {
+					echo " - [OK] ".$name." SUCCESS\n";$curCnt++;
+				} else {
+					echo " - [Error] ".$name." expected ".var_export($expected, true)." actual ".var_export($actual, true)." FAILUR\n";
+				}
+			};
+			$black = ReversiConst::$REVERSI_STS_BLACK;
+			$white = ReversiConst::$REVERSI_STS_WHITE;
+			$none = ReversiConst::$REVERSI_STS_NONE;
 
-			$localCnt = 0;
-			$var = $testObj->getmMasuSts();$execCnt++;
-			for ($i = 0; $i < $testObj->getmMasuCnt(); $i++) {
-				for ($j = 0; $j < $testObj->getmMasuCnt(); $j++) {
-					if($var[$i][$j] == ReversiConst::$REVERSI_STS_NONE) $localCnt++;
+			// 初期盤の色別合法手を座標図の規則どおり照合する。
+			$t = $this->boardFromDiagram(array('........','........','........','...BW...','...WB...','........','........','........'));
+			$actual = array();
+			for ($y = 0; $y < 8; $y++) {
+				for ($x = 0; $x < 8; $x++) {
+					if ($t->getMasuStsEna($black, $y, $x) !== 0) {
+						$actual[] = "$y,$x";
+					}
 				}
 			}
-			if($localCnt == (($testObj->getmMasuCnt() * $testObj->getmMasuCnt()) - 4)){		$cmpCnt++;}
-
-			$localCnt = 0;
-			$var = $testObj->getmMasuStsPassB();$execCnt++;
-			for ($i = 0; $i < $testObj->getmMasuCnt(); $i++) {
-				for ($j = 0; $j < $testObj->getmMasuCnt(); $j++) {
-					if($var[$i][$j] == 0) $localCnt++;
+			$expected = array('2,4','3,5','4,2','5,3');
+			sort($actual);
+			sort($expected);
+			$check('黒合法手集合', $actual === $expected, $expected, $actual);
+			$actual = array();
+			for ($y = 0; $y < 8; $y++) {
+				for ($x = 0; $x < 8; $x++) {
+					if ($t->getMasuStsEna($white, $y, $x) !== 0) {
+						$actual[] = "$y,$x";
+					}
 				}
 			}
-			if($localCnt == ($testObj->getmMasuCnt() * $testObj->getmMasuCnt())){			$cmpCnt++;}
+			$expected = array('2,3','3,2','4,5','5,4');
+			sort($actual);
+			sort($expected);
+			$check('白合法手集合', $actual === $expected, $expected, $actual);
 
-			$localCnt = 0;
-			$var = $testObj->getmMasuStsPassW();$execCnt++;
-			for ($i = 0; $i < $testObj->getmMasuCnt(); $i++) {
-				for ($j = 0; $j < $testObj->getmMasuCnt(); $j++) {
-					if($var[$i][$j] == 0) $localCnt++;
+			// 黒 (2,4) の初手で (3,4) が反転し、全盤面と石数が黒4白1になる。
+			$t = $this->boardFromDiagram(array('........','........','........','...BW...','...WB...','........','........','........'));
+			$r = $t->setMasuSts($black, 2, 4);
+			$expectedBoard = array('........','........','....B...','...BB...','...WB...','........','........','........');
+			$actualBoard = $this->boardToDiagram($t);
+			$blackCount = 0;
+			$whiteCount = 0;
+			foreach ($actualBoard as $row) {
+				$blackCount += substr_count($row, 'B');
+				$whiteCount += substr_count($row, 'W');
+			}
+			$actual = array($r, $blackCount, $whiteCount, $actualBoard);
+			$expected = array(0, 4, 1, $expectedBoard);
+			$check('初手の盤面と石数', $actual === $expected, $expected, $actual);
+			$actual = array();
+			for ($y = 0; $y < 8; $y++) {
+				for ($x = 0; $x < 8; $x++) {
+					if ($t->getMasuStsEna($white, $y, $x) !== 0) {
+						$actual[] = "$y,$x";
+					}
 				}
 			}
-			if($localCnt == ($testObj->getmMasuCnt() * $testObj->getmMasuCnt())){			$cmpCnt++;}
+			$expected = array('2,3','2,5','4,5');
+			sort($actual);
+			sort($expected);
+			$check('初手後の白合法手', $actual === $expected, $expected, $actual);
 
-			$var = $testObj->getmMasuHistCur();$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
+			// 着手後の候補一覧と枚数は新しい盤、getMasuStsOld は着手前の盤を返す。
+			$points = array();
+			for ($i = 0; $i < $t->getPointCnt($white); $i++) {
+				$point = $t->getPoint($white, $i);
+				$points[] = $point->gety().','.$point->getx();
+			}
+			sort($points);
+			$check('初手後の白候補一覧', $points === $expected, $expected, $points);
+			$actual = array($t->getPointCnt($white), $t->getBetCnt($black), $t->getBetCnt($white));
+			$check('初手後の候補数と枚数', $actual === array(3, 4, 1), array(3, 4, 1), $actual);
+			$actual = array($t->getMasuStsOld(2, 4), $t->getMasuStsOld(3, 4), $t->getMasuSts(3, 4));
+			$check('着手前の盤の保持', $actual === array($none, $white, $black), array($none, $white, $black), $actual);
 
-			$var = $testObj->getmMasuStsOld();$execCnt++;
-			if($var == $testObj->getmMasuSts()){											$cmpCnt++;}
+			// 8方向の白白黒を一手で反転し、無関係な白石は盤上に残す。
+			$directions = array(array(-1,-1),array(-1,0),array(-1,1),array(0,-1),array(0,1),array(1,-1),array(1,0),array(1,1));
+			$directionOk = true;
+			$directionActual = array();
+			foreach ($directions as $d) {
+				$rows = array('........','........','........','........','........','........','........','........');
+				$grid = array();
+				for ($y = 0; $y < 8; $y++) {
+					$grid[$y] = str_split($rows[$y]);
+				}
+				$grid[0][7] = 'W';
+				for ($i = 1; $i <= 2; $i++) {
+					$grid[3 + $d[0] * $i][3 + $d[1] * $i] = 'W';
+				}
+				$grid[3 + $d[0] * 3][3 + $d[1] * 3] = 'B';
+				$grid[3][3] = '.';
+				$rows = array_map('implode', $grid);
+				$t = $this->boardFromDiagram($rows);
+				$r = $t->setMasuSts($black, 3, 3);
+				$actualBoard = $this->boardToDiagram($t);
+				$blackCount = 0;
+				$whiteCount = 0;
+				foreach ($actualBoard as $row) {
+					$blackCount += substr_count($row, 'B');
+					$whiteCount += substr_count($row, 'W');
+				}
+				$valid = $r === 0 && $blackCount === 4 && $whiteCount === 1;
+				$directionActual[] = $valid;
+				$directionOk = $directionOk && $valid;
+			}
+			$check('8方向の反転と盤全体', $directionOk, array_fill(0, 8, true), $directionActual);
 
-			if($execCnt == $cmpCnt){							echo " - [OK] reset() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] reset() $cmpCnt / $execCnt FAILUR \n";
+			// 強制配置直後は候補が古く、二回解析すると白が合法に着手できる。
+			$t = $this->boardFromDiagram(array('........','........','........','........','........','........','........','........'));
+			$t->setMasuStsForcibly($black, 1, 1);
+			$t->setMasuStsForcibly($white, 1, 2);
+			$stale = $t->getMasuStsEna($white, 1, 0);
+			$before = $t->setMasuSts($white, 1, 0);
+			$t->AnalysisReversi(0, 0);
+			$t->AnalysisReversi(0, 0);
+			$r = $t->setMasuSts($white, 1, 0);
+			$actual = array($stale, $before, $r, $t->getMasuSts(1, 1));
+			$expected = array(0, -1, 0, $white);
+			$check('強制配置後の再解析', $actual === $expected, $expected, $actual);
 
-			// *** TEST CASE 43 *** //
-			$testObj->AnalysisReversi(1,1);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			if($execCnt == $cmpCnt){							echo " - [OK] AnalysisReversi() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] AnalysisReversi() $cmpCnt / $execCnt FAILUR \n";
+			// 二手の合法着手が正しい色と座標で履歴に記録される。
+			$t = $this->boardFromDiagram(array('........','........','........','...BW...','...WB...','........','........','........'));
+			$t->setMasuSts($black, 2, 4);
+			$t->setMasuSts($white, 2, 3);
+			$h0 = $t->getHistory(0);
+			$h1 = $t->getHistory(1);
+			$actual = array($t->getHistoryCnt(), $h0->getColor(), $h0->getPoint()->gety(), $h0->getPoint()->getx(), $h1->getColor(), $h1->getPoint()->gety(), $h1->getPoint()->getx(), $t->getMasuSts(3, 3));
+			$expected = array(2, $black, 2, 4, $white, 2, 3, $white);
+			$check('二手の履歴と反転', $actual === $expected, $expected, $actual);
 
-			// *** TEST CASE 44 *** //
-			$var = $testObj->getMasuSts(9,9);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 1){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getMasuSts() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getMasuSts() $cmpCnt / $execCnt FAILUR \n";
+			// 片側だけが打てる盤は終局でなく、打てない側だけ -1 を返す。
+			$t = $this->boardFromDiagram(array('.WBBBBBB','BBBBBBBB','BBBBBBBB','BBBBBBBB','BBBBBBBB','BBBBBBBB','BBBBBBBB','BBBBBBBB'));
+			$actual = array($t->getGameEndSts(), $t->getColorEna($black), $t->getColorEna($white));
+			$check('片側のみ黒合法手', $actual === array(0, 0, -1), array(0, 0, -1), $actual);
+			$t = $this->boardFromDiagram(array('.BWWWWWW','WWWWWWWW','WWWWWWWW','WWWWWWWW','WWWWWWWW','WWWWWWWW','WWWWWWWW','WWWWWWWW'));
+			$actual = array($t->getGameEndSts(), $t->getColorEna($black), $t->getColorEna($white));
+			$check('片側のみ白合法手', $actual === array(0, -1, 0), array(0, -1, 0), $actual);
 
-			// *** TEST CASE 45 *** //
-			$var = $testObj->getMasuStsOld(9,9);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 1){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getMasuStsOld() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getMasuStsOld() $cmpCnt / $execCnt FAILUR \n";
+			// 黒の角取りで白がパスする解析だけが 3 になり、通常解析は 3 にならない。
+			$t = $this->boardFromDiagram(array('.WB.....','........','........','........','........','........','........','........'));
+			$blackPass = $t->getPassEna($black, 0, 0);
+			$t->AnalysisReversi(1, 0);
+			$blackEnabled = $t->getMasuStsEna($black, 0, 0);
+			$t->AnalysisReversi(0, 0);
+			$blackNormal = $t->getMasuStsEna($black, 0, 0);
+			$check('黒のパス解析', $blackPass === 1 && $blackEnabled === 3 && $blackNormal !== 3, array(1, 3, 'not 3'), array($blackPass, $blackEnabled, $blackNormal));
+			// 色を入れ替えた同じ図で白のパス解析も照合する。
+			$t = $this->boardFromDiagram(array('.BW.....','........','........','........','........','........','........','........'));
+			$whitePass = $t->getPassEna($white, 0, 0);
+			$t->AnalysisReversi(0, 1);
+			$whiteEnabled = $t->getMasuStsEna($white, 0, 0);
+			$t->AnalysisReversi(0, 0);
+			$whiteNormal = $t->getMasuStsEna($white, 0, 0);
+			$check('白のパス解析', $whitePass === 1 && $whiteEnabled === 3 && $whiteNormal !== 3, array(1, 3, 'not 3'), array($whitePass, $whiteEnabled, $whiteNormal));
+			// 初期盤の通常手は相手パスを起こさない。
+			$t = $this->boardFromDiagram(array('........','........','........','...BW...','...WB...','........','........','........'));
+			$check('初期盤はパスなし', $t->getPassEna($black, 2, 4) === 0, 0, $t->getPassEna($black, 2, 4));
 
-			// *** TEST CASE 46 *** //
-			$var = $testObj->getMasuStsEna(ReversiConst::$REVERSI_STS_WHITE,9,9);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var != 1){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getMasuStsEna() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getMasuStsEna() $cmpCnt / $execCnt FAILUR \n";
+			// 角の隣 (0,1) に置くと角を取られる手は、危険手として評価される。解析は盤を変えない。
+			$risky = array(
+				array($black, array('..W.....','.W......','.B......','........','........','........','........','........')),
+				array($white, array('..B.....','.B......','.W......','........','........','........','........','........'))
+			);
+			foreach ($risky as $case) {
+				$t = $this->boardFromDiagram($case[1]);
+				$bad = $t->getPointAnz($case[0], 0, 1)->getBadPoint();
+				$name = $case[0] === $black ? '黒' : '白';
+				$check($name.'の角隣危険手', $bad >= 100000, '>=100000', $bad);
+				$check($name.'の解析は盤不変', $this->boardToDiagram($t) === $case[1], $case[1], $this->boardToDiagram($t));
+			}
 
-			// *** TEST CASE 47 *** //
-			$var = $testObj->getMasuStsCnt(ReversiConst::$REVERSI_STS_WHITE,9,9);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getMasuStsCnt() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getMasuStsCnt() $cmpCnt / $execCnt FAILUR \n";
+			// 四隅の隣に置いた駒は、端まで自分の駒なら安全 (1)、相手の駒が続けば角を取られる (0)。
+			$corners = array(array(0,1,0,2), array(1,7,2,7), array(7,6,7,5), array(6,0,5,0));
+			foreach ($corners as $c) {
+				$t = $this->boardFromDiagram($this->emptyDiagram());
+				$t->setMasuStsForcibly($black, $c[0], $c[1]);
+				$safe = $t->checkEdge($black, $c[0], $c[1]);
+				$t->setMasuStsForcibly($white, $c[2], $c[3]);
+				$actual = array($safe, $t->checkEdge($black, $c[0], $c[1]));
+				$check("checkEdge($c[0],$c[1])", $actual === array(1, 0), array(1, 0), $actual);
+			}
 
-			// *** TEST CASE 48 *** //
-			$var = $testObj->getColorEna(ReversiConst::$REVERSI_STS_WHITE);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getColorEna() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getColorEna() $cmpCnt / $execCnt FAILUR \n";
+			// 違法手 (駒のあるマス、裏返せないマス) は -1 を返し、盤と履歴を変えない。
+			$t = $this->boardFromDiagram(array('........','........','........','...BW...','...WB...','........','........','........'));
+			$before = $this->boardToDiagram($t);
+			$actual = array($t->setMasuSts($black, 3, 3), $t->setMasuSts($black, 0, 0), $t->getHistoryCnt());
+			$check('違法手の戻り値と履歴', $actual === array(-1, -1, 0), array(-1, -1, 0), $actual);
+			$check('違法手は盤不変', $this->boardToDiagram($t) === $before, $before, $this->boardToDiagram($t));
 
-			// *** TEST CASE 49 *** //
-			$var = $testObj->getGameEndSts();$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getGameEndSts() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getGameEndSts() $cmpCnt / $execCnt FAILUR \n";
+			// 盤端まで相手の駒が続く方向は挟めないので裏返らない。上方向だけが裏返る。
+			$t = $this->boardFromDiagram(array('........','...B....','...W....','....WWWW','........','........','........','........'));
+			$t->setMasuSts($black, 3, 3);
+			$expected = array('........','...B....','...B....','...BWWWW','........','........','........','........');
+			$check('挟めない端方向は不反転', $this->boardToDiagram($t) === $expected, $expected, $this->boardToDiagram($t));
 
-			// *** TEST CASE 50 *** //
-			$var = $testObj->setMasuSts(ReversiConst::$REVERSI_STS_WHITE,0,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == -1){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] setMasuSts() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] setMasuSts() $cmpCnt / $execCnt FAILUR \n";
+			// 両者とも打てなければ終局 (1)、初期盤は継続 (0)。
+			$t = $this->boardFromDiagram(array_fill(0, 8, 'BBBBBBBB'));
+			$check('両者不可で終局', $t->getGameEndSts() === 1, 1, $t->getGameEndSts());
+			$t = new Reversi(8, 20);
+			$t->reset();
+			$check('初期盤は継続', $t->getGameEndSts() === 0, 0, $t->getGameEndSts());
 
-			// *** TEST CASE 51 *** //
-			$var = $testObj->setMasuStsForcibly(ReversiConst::$REVERSI_STS_WHITE,0,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] setMasuStsForcibly() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] setMasuStsForcibly() $cmpCnt / $execCnt FAILUR \n";
+			// 盤の大きさを変えると中央に初期配置し直す。上限を超える値は拒否する。
+			$t = new Reversi(8, 20);
+			$t->reset();
+			$result = $t->setMasuCnt(6);
+			$actual = array($result, $t->getmMasuCnt(), $t->getMasuSts(2, 2), $t->getMasuSts(2, 3), $t->getMasuSts(3, 2), $t->getMasuSts(3, 3));
+			$expected = array(0, 6, $black, $white, $white, $black);
+			$check('盤サイズ6', $actual === $expected, $expected, $actual);
+			$actual = array($t->setMasuCnt(21), $t->getmMasuCnt());
+			$check('盤サイズ上限拒否', $actual === array(-1, 6), array(-1, 6), $actual);
 
-			// *** TEST CASE 52 *** //
-			$var = $testObj->setMasuCnt(ReversiConst::$DEF_MASU_CNT_18_VAL);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] setMasuCnt() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] setMasuCnt() $cmpCnt / $execCnt FAILUR \n";
+			// 辺分類を指定された8行図の全64マスで照合する。
+			$t = new Reversi(8, 20);
+			$t->reset();
+			$maps = array('01233210','11....11','2.2..2.2','3......3','3......3','2.2..2.2','11....11','01233210');
+			$edgeOk = true;
+			$edgeDiff = '';
+			for ($y = 0; $y < 8; $y++) {
+				for ($x = 0; $x < 8; $x++) {
+					$category = $maps[$y][$x] === '.' ? -1 : (int)$maps[$y][$x];
+					$expected = array($category === 0 ? 0 : -1, $category === 1 ? 0 : -1, $category === 2 ? 0 : -1, $category === 3 ? 0 : -1);
+					$actual = array($t->getEdgeSideZero($y, $x), $t->getEdgeSideOne($y, $x), $t->getEdgeSideTwo($y, $x), $t->getEdgeSideThree($y, $x));
+					if ($expected !== $actual) {
+						$edgeOk = false;
+						$edgeDiff = "$y,$x ".var_export($actual, true);
+					}
+				}
+			}
+			$check('全64マス辺分類', $edgeOk, '指定の8行図と一致', $edgeDiff === '' ? '一致' : $edgeDiff);
 
-			// *** TEST CASE 53 *** //
-			$var = $testObj->getPoint(ReversiConst::$REVERSI_STS_WHITE,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var != NULL){																$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getPoint() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getPoint() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 54 *** //
-			$var = $testObj->getPointCnt(ReversiConst::$REVERSI_STS_WHITE);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var != 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getPointCnt() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getPointCnt() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 55 *** //
-			$var = $testObj->getBetCnt(ReversiConst::$REVERSI_STS_WHITE);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 2){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getBetCnt() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getBetCnt() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 56 *** //
-			$var = $testObj->getPassEna(ReversiConst::$REVERSI_STS_WHITE,9,9);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getPassEna() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getPassEna() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 57 *** //
-			$var = $testObj->getHistory(0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var != NULL){																$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getHistory() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getHistory() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 58 *** //
-			$var = $testObj->getHistoryCnt();$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getHistoryCnt() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getHistoryCnt() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 59 *** //
-			$var = $testObj->getPointAnz(ReversiConst::$REVERSI_STS_WHITE,9,9);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var != NULL){																$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getPointAnz() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getPointAnz() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 60 *** //
-			$var = $testObj->checkEdge(ReversiConst::$REVERSI_STS_WHITE,0,1);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] checkEdge() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] checkEdge() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 61 *** //
-			$var = $testObj->getEdgeSideZero(0,0);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getEdgeSideZero() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getEdgeSideZero() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 62 *** //
-			$var = $testObj->getEdgeSideOne(0,1);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getEdgeSideOne() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getEdgeSideOne() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 63 *** //
-			$var = $testObj->getEdgeSideTwo(0,2);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getEdgeSideTwo() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getEdgeSideTwo() $cmpCnt / $execCnt FAILUR \n";
-
-			// *** TEST CASE 64 *** //
-			$var = $testObj->getEdgeSideThree(0,3);$allCnt++;
-			$execCnt = 0;
-			$cmpCnt = 0;
-			$execCnt++;
-			if($var == 0){																	$cmpCnt++;}
-			if($execCnt == $cmpCnt){							echo " - [OK] getEdgeSideThree() SUCCESS\n";$curCnt++;}
-			else												echo " - [Error] getEdgeSideThree() $cmpCnt / $execCnt FAILUR \n";
+			// 座標範囲外は値を読めず、着手可能情報も持たない。
+			$t = $this->boardFromDiagram(array('........','........','........','...BW...','...WB...','........','........','........'));
+			$actual = array($t->getMasuSts(-1, 0), $t->getMasuSts(0, -1), $t->getMasuStsCnt($black, -1, 0), $t->getMasuStsCnt($white, 0, -1));
+			$check('座標範囲外', $actual === array(-1, -1, -1, -1), array(-1, -1, -1, -1), $actual);
 
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
@@ -513,6 +515,39 @@ class TestReversi
 		if($curCnt == $allCnt) $result = "SUCCESS";
 		echo "[TestReversi] End $curCnt / $allCnt ". $result. "\n\n";
 	}
+	private function boardFromDiagram($rows)
+	{
+		$board = new Reversi(8, 20);
+		$values = array('.' => ReversiConst::$REVERSI_STS_NONE, 'B' => ReversiConst::$REVERSI_STS_BLACK, 'W' => ReversiConst::$REVERSI_STS_WHITE);
+		for ($y = 0; $y < 8; $y++) {
+			for ($x = 0; $x < 8; $x++) {
+				$board->setMasuStsForcibly($values[$rows[$y][$x]], $y, $x);
+			}
+		}
+		$board->AnalysisReversi(0, 0);
+		$board->AnalysisReversi(0, 0);
+		return $board;
+	}
+
+	private function emptyDiagram()
+	{
+		return array_fill(0, 8, '........');
+	}
+
+	private function boardToDiagram($board)
+	{
+		$values = array(ReversiConst::$REVERSI_STS_NONE => '.', ReversiConst::$REVERSI_STS_BLACK => 'B', ReversiConst::$REVERSI_STS_WHITE => 'W');
+		$rows = array();
+		for ($y = 0; $y < 8; $y++) {
+			$row = '';
+			for ($x = 0; $x < 8; $x++) {
+				$row .= $values[$board->getMasuSts($y, $x)];
+			}
+			$rows[] = $row;
+		}
+		return $rows;
+	}
+
 }
 
 ?>
