@@ -20,6 +20,7 @@
 require_once("Reversi.php");
 require_once("Delegate.php");
 require_once("ReversiSetting.php");
+require_once("ReversiSearch.php");
 
 ////////////////////////////////////////////////////////////////////////////////
 ///	@class		ReversiPlay
@@ -28,6 +29,8 @@ require_once("ReversiSetting.php");
 ////////////////////////////////////////////////////////////////////////////////
 class ReversiPlay
 {
+	// 1 手で調べるマス数の上限。時間でなく作業量で数えるので、どの環境でも同じ手になる。
+	private const CPU_SEARCH_BUDGET = 100000;
 	// #region メンバ変数
 	private $_mReversi;										//!< リバーシクラス
 	private $_mSetting;										//!< リバーシ設定クラス
@@ -277,8 +280,10 @@ class ReversiPlay
 	public function reversiPlaySub($cpuEna, $tmpCol)
 	{
 		$ret;
+		$move = 0;
 		for (; ;) {
-			$ret = $this->reversiPlayCpu($tmpCol, $cpuEna);
+			$ret = $this->reversiPlayCpu($tmpCol, $cpuEna, $move);
+			$move++;
 			$cpuEna = 0;
 			if ($ret == 1) {
 				if ($this->_mReversi->getGameEndSts() == 0) {
@@ -369,15 +374,16 @@ class ReversiPlay
 
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			リバーシプレイコンピューター
-	///	@fn				reversiPlayCpu($color, $cpuEna)
+	///	@fn				reversiPlayCpu($color, $cpuEna, $move = 0)
 	///	@param[in]		$color		CPU色
 	///	@param[in]		$cpuEna		CPU有効フラグ
+	///	@param[in]		$move		探索手数
 	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
 	////////////////////////////////////////////////////////////////////////////////
-	public function reversiPlayCpu($color, $cpuEna)
+	public function reversiPlayCpu($color, $cpuEna, $move = 0)
 	{
 		$update = 0;
 		$setY;
@@ -387,20 +393,21 @@ class ReversiPlay
 			if ($cpuEna == 1) {
 				$cpuEna = 0;
 				// *** CPU対戦 *** //
-				$pCnt = $this->_mReversi->getPointCnt($color);
-				$pInfo = $this->_mReversi->getPoint($color, rand(0,$pCnt - 1));
-				if ($pInfo != NULL) {
-					$setY = $pInfo->gety();
-					$setX = $pInfo->getx();
-					if ($this->_mSetting->getmType() != ReversiConst::$DEF_TYPE_EASY) {	// 強いコンピューター
+				if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) {
+					$cpuPos = $this->searchCpuMove($color, $move);
+				} else {
+					$pCnt = $this->_mReversi->getPointCnt($color);
+					$pInfo = $this->_mReversi->getPoint($color, rand(0,$pCnt - 1));
+					$cpuPos = ($pInfo != NULL) ? array($pInfo->gety(), $pInfo->getx()) : NULL;
+				}
+				if ($cpuPos != NULL) {
+					list($setY, $setX) = $cpuPos;
+					if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_NOR) {	// 普通のコンピューター
 						$cpuflg0 = 0;
 						$cpuflg1 = 0;
 						$cpuflg2 = 0;
 						$cpuflg3 = 0;
 						$mem = -1;
-						$mem2 = -1;
-						$mem3 = -1;
-						$mem4 = -1;
 						$rcnt1 = 0;
 						$rcnt2 = 0;
 						$kadocnt = 0;
@@ -410,9 +417,6 @@ class ReversiPlay
 						if ($color == ReversiConst::$REVERSI_STS_BLACK) $othColor = ReversiConst::$REVERSI_STS_WHITE;
 						else $othColor = ReversiConst::$REVERSI_STS_BLACK;
 						$othBet = $this->_mReversi->getBetCnt($othColor);			// 対戦相手のコマ数
-						$ownBet = $this->_mReversi->getBetCnt($color);				// 自分のコマ数
-						$endZone = 0;
-						if (($loop - ($othBet + $ownBet)) <= 16) $endZone = 1;		// ゲーム終盤フラグON
 						for ($i = 0; $i < $loop; $i++) {
 							$this->_mCpu[$i]->setx(0);
 							$this->_mCpu[$i]->sety(0);
@@ -473,113 +477,18 @@ class ReversiPlay
 						}
 
 						if ($pCnt == 0 && $passCnt == 0) {
-							$badPoint = -1;
-							$goodPoint = -1;
-							$pointCnt = -1;
-							$ownPointCnt = -1;
-							$tmpAnz;
 							if ($rcnt1 != 0) {
 								for ($i = 0; $i < $rcnt1; $i++) {
-									if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) {
-										$tmpAnz = $this->_mReversi->getPointAnz($color, $this->_mCpu[$i]->gety(), $this->_mCpu[$i]->getx());
-										if ($tmpAnz != NULL) {
-											if ($badPoint == -1) {
-												$badPoint = $tmpAnz->getBadPoint();
-												$goodPoint = $tmpAnz->getGoodPoint();
-												$pointCnt = $tmpAnz->getPointCnt();
-												$ownPointCnt = $tmpAnz->getOwnPointCnt();
-												$mem2 = $i;
-												$mem3 = $i;
-												$mem4 = $i;
-											} else {
-												if ($tmpAnz->getBadPoint() < $badPoint) {
-													$badPoint = $tmpAnz->getBadPoint();
-													$mem2 = $i;
-												}
-												if ($goodPoint < $tmpAnz->getGoodPoint()) {
-													$goodPoint = $tmpAnz->getGoodPoint();
-													$mem3 = $i;
-												}
-												if ($tmpAnz->getPointCnt() < $pointCnt) {
-													$pointCnt = $tmpAnz->getPointCnt();
-													$ownPointCnt = $tmpAnz->getOwnPointCnt();
-													$mem4 = $i;
-												} else if ($tmpAnz->getPointCnt() == $pointCnt) {
-													if ($ownPointCnt < $tmpAnz->getOwnPointCnt()) {
-														$ownPointCnt = $tmpAnz->getOwnPointCnt();
-														$mem4 = $i;
-													}
-												}
-											}
-										}
-									}
 									if ($this->_mReversi->getMasuStsEna($color, $this->_mCpu[$i]->gety(), $this->_mCpu[$i]->getx()) == 2) {
 										$mem = $i;
 									}
 								}
-								if ($mem2 != -1) {
-									if ($endZone != 0) {							// 終盤なら枚数重視
-										if ($mem3 != -1) {
-											$mem2 = $mem3;
-										}
-									} else {
-										if ($mem4 != -1) {
-											$mem2 = $mem4;
-										}
-									}
-									$mem = $mem2;
-								}
 								if ($mem == -1) $mem = rand(0,$rcnt1 - 1);
 							} else if ($kadocnt != 0) {
 								for ($i = 0; $i < $kadocnt; $i++) {
-									if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) {
-										$tmpAnz = $this->_mReversi->getPointAnz($color, $this->_mEdge[$i]->gety(), $this->_mEdge[$i]->getx());
-										if ($tmpAnz != NULL) {
-											if ($badPoint == -1) {
-												$badPoint = $tmpAnz->getBadPoint();
-												$goodPoint = $tmpAnz->getGoodPoint();
-												$pointCnt = $tmpAnz->getPointCnt();
-												$ownPointCnt = $tmpAnz->getOwnPointCnt();
-												$mem2 = $i;
-												$mem3 = $i;
-												$mem4 = $i;
-											} else {
-												if ($tmpAnz->getBadPoint() < $badPoint) {
-													$badPoint = $tmpAnz->getBadPoint();
-													$mem2 = $i;
-												}
-												if ($goodPoint < $tmpAnz->getGoodPoint()) {
-													$goodPoint = $tmpAnz->getGoodPoint();
-													$mem3 = $i;
-												}
-												if ($tmpAnz->getPointCnt() < $pointCnt) {
-													$pointCnt = $tmpAnz->getPointCnt();
-													$ownPointCnt = $tmpAnz->getOwnPointCnt();
-													$mem4 = $i;
-												} else if ($tmpAnz->getPointCnt() == $pointCnt) {
-													if ($ownPointCnt < $tmpAnz->getOwnPointCnt()) {
-														$ownPointCnt = $tmpAnz->getOwnPointCnt();
-														$mem4 = $i;
-													}
-												}
-											}
-										}
-									}
 									if ($this->_mReversi->getMasuStsEna($color, $this->_mEdge[$i]->gety(), $this->_mEdge[$i]->getx()) == 2) {
 										$mem = $i;
 									}
-								}
-								if ($mem2 != -1) {
-									if ($endZone != 0) {							// 終盤なら枚数重視
-										if ($mem3 != -1) {
-											$mem2 = $mem3;
-										}
-									} else {
-										if ($mem4 != -1) {
-											$mem2 = $mem4;
-										}
-									}
-									$mem = $mem2;
 								}
 								if ($mem == -1) $mem = rand(0,$kadocnt - 1);
 								// *** 置いても平気な角があればそこに置く*** //
@@ -624,6 +533,43 @@ class ReversiPlay
 		}
 
 		return $update;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			CPU 探索予算を取得
+	///	@fn				cpuBudget($move)
+	///	@param[in]		$move		探索手数
+	///	@return			探索予算
+	////////////////////////////////////////////////////////////////////////////////
+	private function cpuBudget($move)
+	{
+		return self::CPU_SEARCH_BUDGET >> min($move, 62);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			CPU の最善手を探索
+	///	@fn				searchCpuMove($color, $move)
+	///	@param[in]		$color		CPU 色
+	///	@param[in]		$move		探索手数
+	///	@return			着手座標 [y, x] または NULL
+	////////////////////////////////////////////////////////////////////////////////
+	private function searchCpuMove($color, $move)
+	{
+		$moves = array();
+		$size = $this->_mSetting->getmMasuCnt();
+		for ($y = 0; $y < $size; $y++) {
+			for ($x = 0; $x < $size; $x++) {
+				if ($this->_mReversi->getMasuStsEna($color, $y, $x) != 0) {
+					$moves[] = array($y, $x);
+				}
+			}
+		}
+		if (count($moves) == 0) {
+			return NULL;
+		}
+		$search = new ReversiSearch($this->_mReversi->getmMasuSts(), $size, $this->cpuBudget($move));
+		$best = $search->best($moves, $color);
+		return $moves[$best[rand(0, count($best) - 1)]];
 	}
 
 	////////////////////////////////////////////////////////////////////////////////

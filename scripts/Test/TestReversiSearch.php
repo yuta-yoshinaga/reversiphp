@@ -35,6 +35,7 @@ class TestReversiSearch
 		$this->testCorners();
 		$this->testBudget();
 		$this->testOpening();
+		$this->testEstimate();
 		$this->testFirstMoveExclusion();
 		$this->testBoardPreserved();
 		$result = ($this->_passed == $this->_total) ? "SUCCESS" : "FAILUR";
@@ -238,6 +239,47 @@ class TestReversiSearch
 				$ok = $legalCount >= 2 && $bestMoves === array($corner);
 				$this->record("corner ($y,$x) color $color", $ok, $expected, $actual);
 			}
+		}
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			評価関数の局面別最善手を守る
+	///	@fn				testEstimate()
+	///	@return			ありません
+	///
+	////////////////////////////////////////////////////////////////////////////////
+	private function testEstimate()
+	{
+		$empty = "........";
+		$cases = array(
+			// X 打ち (1,1) は -50+1+1 で残りの 1 対 1 と合わせて -48。(5,2) は 1+1+1+1-1 で 3。
+			"avoids the X square" => array(
+				array($empty, $empty, "..W.....", "...B....", $empty, "...WB...", $empty, $empty), array(5, 2)),
+			// C 打ち (0,1) は -25+8+8 で -9。(4,2) は 1+1+1 に上辺の 8-8 を足して 3。
+			"avoids the C square" => array(
+				array("..WB....", $empty, $empty, $empty, "...WB...", $empty, $empty, $empty), array(4, 2)),
+			// どちらも石の価値は 3-2 で 1、自分の次の手は 3。相手の次の手は (3,4) で 3、(5,4) で 2。
+			"limits the replies" => array(
+				array($empty, $empty, $empty, "..BW....", "...W....", ".....W..", $empty, $empty), array(5, 4))
+		);
+		$stones = array("." => ReversiConst::$REVERSI_STS_NONE, "B" => ReversiConst::$REVERSI_STS_BLACK,
+			"W" => ReversiConst::$REVERSI_STS_WHITE);
+		$black = ReversiConst::$REVERSI_STS_BLACK;
+		foreach ($cases as $name => $case) {
+			$board = array();
+			foreach ($case[0] as $row) {
+				$board[] = array_map(function($cell) use ($stones) {
+					return $stones[$cell];
+				}, str_split($row));
+			}
+			$search = new ReversiSearch($board, 8, PHP_INT_MAX, 1);
+			$moves = $search->legalMoves($black);
+			$best = array();
+			foreach ($search->best($moves, $black) as $index) {
+				$best[] = $moves[$index];
+			}
+			$ok = count($moves) === 2 && $best === array($case[1]);
+			$this->record("estimate $name", $ok, array($case[1]), array('moves' => $moves, 'best' => $best));
 		}
 	}
 
