@@ -13,9 +13,7 @@ git clone https://github.com/yuta-yoshinaga/reversiphp.git
 cd reversiphp
 ```
 
-### Deploy
-![herokubutton](https://www.herokucdn.com/deploy/button.svg)  
-[Heroku](https://reversiphp.herokuapp.com/)<br>
+### API Document
 [API Document](https://yuta-yoshinaga.github.io/reversiphp/)
 
 ## Future Releases

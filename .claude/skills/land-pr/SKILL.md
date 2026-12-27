@@ -22,6 +22,4 @@ gh pr view <pr-number> --json comments --jq '.comments[].body'
 gh api repos/{owner}/{repo}/pulls/<pr-number>/comments --jq '.[]|"\(.path):\(.line // "outdated")\n\(.body)\n---"'
 ```
 
-Merging a PR runs the Heroku deploy workflow in `.github/workflows/deploy.yml` unless it is disabled in the GitHub Actions settings. Check with `gh workflow list --all` and report its state before merging.
-
 If any gate condition fails, stop and report it. Merge only when the user has explicitly instructed you to merge this PR in the current session. Without that instruction, report the gate result and stop. The gate script itself never merges.
