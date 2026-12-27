@@ -56,7 +56,8 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 | 場所 | 役割 |
 |---|---|
 | `index.html`、`js/`、`css/` | 画面（HTML、jQuery、Bootstrap） |
-| `scripts/Controller/index.php` | リクエストの受け付けと JSON の返却 |
+| `scripts/Controller/index.php` | リクエストの入口 |
+| `scripts/Controller/` のほかのファイル | リクエストの解釈、対局の操作、JSON への変換、セッションの保存 |
 | `scripts/Model/ReversiPlay.php` | 対局の進行と CPU |
 | `scripts/Model/ReversiSearch.php` | 「強い」CPU の先読み |
 | `scripts/Model/Reversi.php` | 盤とルール |
