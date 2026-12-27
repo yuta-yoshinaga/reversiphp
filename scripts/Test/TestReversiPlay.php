@@ -279,12 +279,12 @@ class TestReversiPlay
 			$turns = 0;
 			$finished = 0;
 			$games = 0;
-			$seedLimits = array(20, 20, 2);
+			$seedLimits = array(20, 20, 8);
 			foreach ($seedLimits as $kind => $seedLimit) {
 				for ($seed = 0; $seed < $seedLimit; $seed++) {
 					srand($seed);
 					$events = array();
-					$play = $this->newPlay($events, 0, $kind, 1, 0, 0);
+					$play = $this->newPlay($events, 0, $kind, 1, 0, 0, ($kind === 2) ? 6 : 8);
 					$board = $play->getmReversi();
 					$guard = 0;
 					while ($play->getmGameEndSts() === 0 && $guard < 130) {
@@ -324,11 +324,11 @@ class TestReversiPlay
 					$games++;
 				}
 			}
-			if ($violations === 0 && $turns > 0 && $finished === $games && $games === 42) {
+			if ($violations === 0 && $turns > 0 && $finished === $games && $games === 48) {
 				echo " - [OK] reversiPlayCpu() deterministic seeds SUCCESS\n";
 				$curCnt++;
 			} else {
-				echo " - [Error] CPU expected zero violations, turns > 0 and 42 finished games; got ". $violations. ", ". $turns. ", ". $finished. "/". $games. " FAILUR \n";
+				echo " - [Error] CPU expected zero violations, turns > 0 and 48 finished games; got ". $violations. ", ". $turns. ", ". $finished. "/". $games. " FAILUR \n";
 			}
 
 			// 人間が白番なら、乱数に関わらずCPUの黒が必ず初手を打ってから始まることを確認する。
@@ -361,6 +361,130 @@ class TestReversiPlay
 				$curCnt++;
 			} else {
 				echo " - [Error] expected a 321 msec wait; got ". json_encode($this->eventsOf($events, "wait")). " FAILUR \n";
+			}
+
+			// 強いCPUは探索最善手から選び、走査順の先頭を選ばないことを確認する。
+			$allCnt++;
+			$strongOk = true;
+			for ($seed = 0; $seed < 5; $seed++) {
+				srand($seed);
+				$events = array();
+				$play = $this->newPlay($events, 0, 2, 1, 0, 0);
+				$diagram = array("........", "........", "..WB....", "...BW...", "....WB..", ".....BW.", "........", "....BW..");
+				$this->setBoardFromDiagram($play->getmReversi(), $diagram);
+				$board = $play->getmReversi();
+				$moves = array();
+				for ($y = 0; $y < 8; $y++) {
+					for ($x = 0; $x < 8; $x++) {
+						if ($board->getMasuStsEna(1, $y, $x) != 0) {
+							$moves[] = array($y, $x);
+						}
+					}
+				}
+				$search = new ReversiSearch($board->getmMasuSts(), 8, 100000);
+				$best = $search->best($moves, 1);
+				$play->reversiPlayCpu(1, 1);
+				$last = $board->getHistory($board->getHistoryCnt() - 1)->getPoint();
+				$chosen = array($last->gety(), $last->getx());
+				$strongOk = $strongOk && $chosen !== $moves[0] && in_array(array_search($chosen, $moves, true), $best, true);
+			}
+			if ($strongOk) {
+				echo " - [OK] hard CPU uses search best set SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] hard CPU must choose a non-first best move; got ". json_encode($chosen). " FAILUR \n";
+			}
+
+			// 実戦の局面でも、強いCPUは盤の大きさと色に関わらず探索の最善手から選ぶことを確認する。
+			$allCnt++;
+			$checked = array(1 => 0, 2 => 0);
+			$wrongMoves = array();
+			foreach (array(6, 8) as $size) {
+				for ($seed = 0; $seed < 6; $seed++) {
+					srand($seed);
+					$side = 1 + $seed % 2;
+					$events = array();
+					$play = $this->newPlay($events, 1, 2, 1, 0, 0, $size);
+					$board = $play->getmReversi();
+					for ($i = 0; $i < 10 || $play->getmCurColor() !== $side; $i++) {
+						$color = $play->getmCurColor();
+						$point = $board->getPoint($color, rand(0, $board->getPointCnt($color) - 1));
+						$play->reversiPlay($point->gety(), $point->getx());
+					}
+					$search = new ReversiSearch($board->getmMasuSts(), $size, 100000);
+					$moves = $search->legalMoves($side);
+					$best = array();
+					foreach ($search->best($moves, $side) as $index) {
+						$best[] = $moves[$index];
+					}
+					$play->reversiPlayCpu($side, 1);
+					$point = $board->getHistory($board->getHistoryCnt() - 1)->getPoint();
+					$chosen = array($point->gety(), $point->getx());
+					if (count($best) < count($moves)) {
+						$checked[$side]++;
+					}
+					if (!in_array($chosen, $best, true)) {
+						$wrongMoves[] = array($size, $side, $best, $chosen);
+					}
+				}
+			}
+			if (count($wrongMoves) === 0 && $checked[1] >= 4 && $checked[2] >= 4) {
+				echo " - [OK] hard CPU follows the search in real positions SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] checked ". json_encode($checked). ", size/color/best/chosen ". json_encode($wrongMoves). " FAILUR \n";
+			}
+
+			// 人間がパスし続ける間、CPUは1手ごとに予算を半分にして応答全体を短く保つ。
+			$allCnt++;
+			$budgetMethod = new ReflectionMethod("ReversiPlay", "cpuBudget");
+			$budgets = array();
+			foreach (array(0, 1, 2) as $move) {
+				$budgets[] = $budgetMethod->invoke(new ReversiPlay(), $move);
+			}
+			$farBudget = $budgetMethod->invoke(new ReversiPlay(), 70);
+			$events = array();
+			$play = $this->newPlay($events, 0, 2, 1, 0, 0, 8, new RecordingReversiPlay());
+			$row = ".BWWWWWW";
+			$empty = "........";
+			$diagram = array($row, $empty, $empty, $row, $empty, $empty, $row, $empty);
+			$this->setBoardFromDiagram($play->getmReversi(), $diagram);
+			$play->reversiPlaySub(1, 2);
+			$budgetOk = $budgets === array(100000, 50000, 25000) && $farBudget >= 0;
+			if ($budgetOk && $play->cpuMoves === array(0, 1, 2)) {
+				echo " - [OK] hard CPU budget shrinks per move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] budgets ". json_encode($budgets). ", moves ". json_encode($play->cpuMoves). " FAILUR \n";
+			}
+
+			// 普通のCPUの手は、強いCPUに探索を入れる前 (82beb43) と 1 手も変わらない。
+			$allCnt++;
+			$record = "";
+			for ($seed = 0; $seed < 10; $seed++) {
+				srand($seed);
+				$events = array();
+				$play = $this->newPlay($events, 0, 1, 1, 0, 0);
+				$board = $play->getmReversi();
+				while ($play->getmGameEndSts() === 0) {
+					$y = 0;
+					$x = 0;
+					if ($board->getPointCnt(1) > 0) {
+						$y = $board->getPoint(1, 0)->gety();
+						$x = $board->getPoint(1, 0)->getx();
+					}
+					$play->reversiPlay($y, $x);
+				}
+				for ($i = 0; $i < $board->getHistoryCnt(); $i++) {
+					$history = $board->getHistory($i);
+					$record .= $history->getColor(). $history->getPoint()->gety(). ",". $history->getPoint()->getx(). ";";
+				}
+			}
+			if (md5($record) === "52ce5aa92877d861fcfe74b992daeeac") {
+				echo " - [OK] normal CPU plays as before SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] normal CPU moves changed; got ". md5($record). " FAILUR \n";
 			}
 
 			// *** TEST CASE 31 *** //
@@ -598,11 +722,13 @@ class TestReversiPlay
 		if($curCnt == $allCnt) $result = "SUCCESS";
 		echo "[TestReversiPlay] End $curCnt / $allCnt ". $result. "\n\n";
 	}
-	private function newPlay(&$events, $mode, $type, $player, $assist, $anim)
+	private function newPlay(&$events, $mode, $type, $player, $assist, $anim, $size = 8, $play = NULL)
 	{
-		$play = new ReversiPlay();
+		if ($play === NULL) {
+			$play = new ReversiPlay();
+		}
 		$setting = new ReversiSetting();
-		$setting->setmMode($mode);$setting->setmType($type);$setting->setmPlayer($player);$setting->setmAssist($assist);$setting->setmMasuCnt(8);$setting->setmGameSpd(0);$setting->setmEndAnim($anim);
+		$setting->setmMode($mode);$setting->setmType($type);$setting->setmPlayer($player);$setting->setmAssist($assist);$setting->setmMasuCnt($size);$setting->setmGameSpd(0);$setting->setmEndAnim($anim);
 		$play->setmSetting($setting);
 		$this->attachEvents($play, $events);
 		$play->reset();
@@ -637,6 +763,24 @@ class TestReversiPlay
 		return array_values(array_filter($events,function($event)use($type){return $event[0]==$type;}));
 	}
 
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///	@class		RecordingReversiPlay
+///	@brief		CPU が何手目として呼ばれたかを記録するテスト用クラス
+///
+////////////////////////////////////////////////////////////////////////////////
+class RecordingReversiPlay extends ReversiPlay
+{
+	public $cpuMoves = array();
+
+	public function reversiPlayCpu($color, $cpuEna, $move = 0)
+	{
+		if ($cpuEna == 1) {
+			$this->cpuMoves[] = $move;
+		}
+		return parent::reversiPlayCpu($color, $cpuEna, $move);
+	}
 }
 
 ?>

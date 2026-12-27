@@ -17,7 +17,7 @@ check() {
 }
 expect_status() { expected=$1; shift; "$@" >/dev/null 2>&1; actual=$?; [ "$actual" -eq "$expected" ]; }
 valid_output() {
-  printf '%s\n' '[TestReversiSetting] End 1 / 1 SUCCESS' '[TestReversiPoint] End 2 / 2 SUCCESS' '[TestReversiHistory] End 3 / 3 SUCCESS' '[TestReversiAnz] End 4 / 4 SUCCESS' '[TestReversi] End 5 / 5 SUCCESS' '[TestReversiPlay] End 6 / 6 SUCCESS' 'execute [Test.php] now successed!'
+  printf '%s\n' '[TestReversiSetting] End 1 / 1 SUCCESS' '[TestReversiPoint] End 2 / 2 SUCCESS' '[TestReversiHistory] End 3 / 3 SUCCESS' '[TestReversiAnz] End 4 / 4 SUCCESS' '[TestReversi] End 5 / 5 SUCCESS' '[TestReversiPlay] End 6 / 6 SUCCESS' '[TestReversiSearch] End 7 / 7 SUCCESS' 'execute [Test.php] now successed!'
 }
 cat > "$bin/php" <<'STUB'
 #!/usr/bin/env bash
