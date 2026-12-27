@@ -488,32 +488,27 @@ class TestReversiPlay
 			}
 
 			// *** TEST CASE 31 *** //
-			// 強いCPUの着手後に保存された解析値が複製盤の再解析結果と一致することを確認する。
+			// 強いCPUの設定では、人の着手・CPUの着手・CPUの初手のどれでも、使わない解析を実行しないことを確認する。
 			$allCnt++;
-			$events = array();
-			$play = $this->newPlay($events, 1, 2, 1, 0, 0);
-			$play->reversiPlay(2, 4);
-			$board = $play->getmReversi();
-			$copy = unserialize(serialize($board));
-			$copy->AnalysisReversi(0, 0);
-			$match = true;
-			$nonzero = false;
-			for ($i = 0; $i < $copy->getPointCnt(2); $i++) {
-				$point = $copy->getPoint(2, $i);
-				$actual = $copy->getPointAnz(2, $point->gety(), $point->getx());
-				$stored = $board->getPointAnz(2, $point->gety(), $point->getx());
-				if ($actual->getGoodPoint() !== $stored->getGoodPoint() || $actual->getBadPoint() !== $stored->getBadPoint()) {
-					$match = false;
+			$wrong = array();
+			foreach (array(array("two players", 1, 1, 1), array("CPU reply", 0, 1, 1), array("CPU opening", 0, 2, 0)) as $case) {
+				$events = array();
+				$play = $this->newPlay($events, $case[1], 2, $case[2], 0, 0);
+				if ($case[3]) {
+					$play->reversiPlay(2, 4);
 				}
-				if ($actual->getGoodPoint() !== 0 || $actual->getBadPoint() !== 0) {
-					$nonzero = true;
+				$board = $play->getmReversi();
+				$copy = unserialize(serialize($board));
+				$copy->AnalysisReversi(0, 0);
+				if ($board->getHistoryCnt() === 0 || $this->hasAnalysis($board) || !$this->hasAnalysis($copy)) {
+					$wrong[] = $case[0];
 				}
 			}
-			if ($match && $nonzero) {
-				echo " - [OK] hard analysis after move SUCCESS\n";
+			if ($wrong === array()) {
+				echo " - [OK] hard level skips the unused analysis SUCCESS\n";
 				$curCnt++;
 			} else {
-				echo " - [Error] analysis expected matching nonzero values; got match=". (int)$match. " nonzero=". (int)$nonzero. " FAILUR \n";
+				echo " - [Error] hard level expected no analysis; wrong in ". implode(", ", $wrong). " FAILUR \n";
 			}
 
 			// *** TEST CASE 32 *** //
@@ -735,6 +730,21 @@ class TestReversiPlay
 		return $play;
 	}
 
+
+	/// 解析済みの値が一つでも残っているか
+	private function hasAnalysis($board)
+	{
+		foreach (array($board->getmMasuStsAnzB(), $board->getmMasuStsAnzW()) as $rows) {
+			foreach ($rows as $row) {
+				foreach ($row as $value) {
+					if ($value->getGoodPoint() != 0 || $value->getBadPoint() != 0) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
 
 	private function setBoardFromDiagram($board, $diagram)
 	{
