@@ -191,8 +191,8 @@ class ReversiPlay
 		$this->_mPlayLock = 1;
 		if ($this->_mReversi->getColorEna($this->_mCurColor) == 0) {
 			if ($this->_mReversi->setMasuSts($this->_mCurColor, $y, $x) == 0) {
-				if ($this->_mSetting->mType == ReversiConst::$DEF_TYPE_HARD) $this->_mReversi->AnalysisReversi($this->_mPassEnaB, $this->_mPassEnaW);
-				if ($this->_mSetting->mAssist == ReversiConst::$DEF_ASSIST_ON) {
+				if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) $this->_mReversi->AnalysisReversi($this->_mPassEnaB, $this->_mPassEnaW);
+				if ($this->_mSetting->getmAssist() == ReversiConst::$DEF_ASSIST_ON) {
 					// *** メッセージ送信 *** //
 					$this->execMessage(ReversiConst::$LC_MSG_ERASE_INFO_ALL, NULL);
 				}
@@ -388,7 +388,7 @@ class ReversiPlay
 				$cpuEna = 0;
 				// *** CPU対戦 *** //
 				$pCnt = $this->_mReversi->getPointCnt($color);
-				$pInfo = $this->_mReversi->getPoint($color, rand(0,$pCnt));
+				$pInfo = $this->_mReversi->getPoint($color, rand(0,$pCnt - 1));
 				if ($pInfo != NULL) {
 					$setY = $pInfo->gety();
 					$setX = $pInfo->getx();
@@ -529,7 +529,7 @@ class ReversiPlay
 									}
 									$mem = $mem2;
 								}
-								if ($mem == -1) $mem = rand(0,$rcnt1);
+								if ($mem == -1) $mem = rand(0,$rcnt1 - 1);
 							} else if ($kadocnt != 0) {
 								for ($i = 0; $i < $kadocnt; $i++) {
 									if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) {
@@ -581,7 +581,7 @@ class ReversiPlay
 									}
 									$mem = $mem2;
 								}
-								if ($mem == -1) $mem = rand(0,$kadocnt);
+								if ($mem == -1) $mem = rand(0,$kadocnt - 1);
 								// *** 置いても平気な角があればそこに置く*** //
 								for ($i = 0; $i < $kadocnt; $i++) {
 									if ($this->_mReversi->checkEdge($color, $this->_mEdge[$i]->gety(), $this->_mEdge[$i]->getx()) != 0) {
@@ -717,7 +717,7 @@ class ReversiPlay
 		if ($this->_mSetting->getmMode() == ReversiConst::$DEF_MODE_ONE) {
 			if ($this->_mCurColor == ReversiConst::$REVERSI_STS_WHITE) {
 				$pCnt = $this->_mReversi->getPointCnt(ReversiConst::$REVERSI_STS_BLACK);
-				$pInfo = $this->_mReversi->getPoint(ReversiConst::$REVERSI_STS_BLACK, rand(0,$pCnt));
+				$pInfo = $this->_mReversi->getPoint(ReversiConst::$REVERSI_STS_BLACK, rand(0,$pCnt - 1));
 				if ($pInfo != NULL) {
 					$this->_mReversi->setMasuSts(ReversiConst::$REVERSI_STS_BLACK, $pInfo->gety(), $pInfo->getx());
 					if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) $this->_mReversi->AnalysisReversi($this->_mPassEnaB, $this->_mPassEnaW);
