@@ -4,7 +4,7 @@
 
 ReversiPHP is a plain PHP Reversi web application. `composer.json` requires only `ext-mbstring`; it does not pin a PHP version. Framework, PHPUnit, static analysis, formatting, and coverage tooling are not configured.
 
-The browser loads `index.html`; `js/func.js` sends jQuery POST requests to `scripts/Controller/index.php` for `setSetting`, `reset`, and `reversiPlay`. The controller loads the session's `ReversiPlay` object and returns delegate events as JSON `callbacks`: `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, `CurStsMsg`, and `Wait`. `scripts/Model/ReversiPlay.php` manages turns and CPU play; `scripts/Model/Reversi.php` implements board rules; `scripts/Model/ReversiAnz.php` calculates analysis values. Supporting model files are `scripts/Model/ReversiSetting.php`, `scripts/Model/ReversiConst.php`, `scripts/Model/ReversiPoint.php`, and `scripts/Model/ReversiHistory.php`.
+The browser loads `index.html`; `js/func.js` sends jQuery POST requests to `scripts/Controller/index.php` for `setSetting`, `reset`, and `reversiPlay`. The controller loads the session's `ReversiPlay` object and returns delegate events as JSON `callbacks`: `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, `CurStsMsg`, and `Wait`. `scripts/Model/ReversiPlay.php` manages turns and CPU play; `scripts/Model/Reversi.php` implements board rules; `scripts/Model/ReversiAnz.php` calculates analysis values. Supporting model files are `scripts/Model/ReversiSetting.php`, `scripts/Model/ReversiConst.php`, `scripts/Model/ReversiPoint.php`, and `scripts/Model/ReversiHistory.php`. `scripts/Model/ReversiSearch.php` provides CPU lookahead search.
 
 Settings are stored in browser `localStorage`. `ReversiPlay::__sleep()` defines what is saved in the PHP session; review it when adding properties. `index.html` loads `js/func.min.js` and `js/ReversiSetting.min.js`, so edits to their source files do not reach the page until the minified files are regenerated. After editing JavaScript, regenerate the minified files with `bash .claude/scripts/minify.sh`; CI checks them with `--check`.
 
@@ -23,7 +23,7 @@ docker pull php:8.5-cli-alpine
 
 Use `.claude/scripts/php.sh` as the PHP entry point. It uses host PHP when present, otherwise the already available `php:8.5-cli-alpine` Docker image. It never pulls automatically; install that image with `docker pull php:8.5-cli-alpine`. If neither PHP nor the image is available, it exits 127. The host PHP version is not fixed by the project.
 
-Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 6). Do not update the tracked, old `scripts/Test/result.txt`.
+Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 7). Do not update the tracked, old `scripts/Test/result.txt`.
 
 Available Make targets are `test`, `lint`, `hooks-test`, `check`, `minify`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. All cases pass on PHP 8.4 and 8.5 with zero diagnostics.
 

@@ -44,6 +44,10 @@ require_once("TestReversiPlay.php");
 $testObj1 = new TestReversiPlay();
 $testObj1->test_run();
 
+require_once("TestReversiSearch.php");
+$testObj1 = new TestReversiSearch();
+$testObj1->test_run();
+
 $time_end = microtime(true);								// 処理時間計測終了
 $time = $time_end - $time_start;							// 処理時間を求める
 
