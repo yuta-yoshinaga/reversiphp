@@ -36,6 +36,8 @@ valid_output > "$PHP_OUTPUT"
 check 'run tests success' expect_status 0 bash "$fixture/.claude/scripts/run-tests.sh"
 printf 'diagnostic\n' > "$PHP_OUTPUT"
 check 'run tests missing end rows' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
+valid_output | sed '1d' > "$PHP_OUTPUT"
+check 'run tests one suite missing' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
 valid_output | sed '1s/1 \/ 1/1 \/ 2/' > "$PHP_OUTPUT"
 check 'run tests unequal counts' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
 valid_output | sed '1s/$/ [Error]/' > "$PHP_OUTPUT"
@@ -73,12 +75,18 @@ export GIT_FILES='one.php two.php' PHP_STATUS=2
 cat > "$bin/php" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" > "$LINT_ARGS"
+shift
+[ "${LINT_FIRST_ONLY:-}" ] && set -- "$1"
+for f in "$@"; do printf 'No syntax errors detected in %s\n' "$f"; done
 exit "${PHP_STATUS:-0}"
 STUB
 chmod +x "$bin/php"; export LINT_ARGS=$tmp/lint-args
 check 'lint returns PHP failure' expect_status 2 bash "$fixture/.claude/scripts/lint.sh"
 export PHP_STATUS=0
 check 'lint succeeds' expect_status 0 bash "$fixture/.claude/scripts/lint.sh"
+export LINT_FIRST_ONLY=1
+check 'lint rejects PHP that checks only the first file' expect_status 1 bash "$fixture/.claude/scripts/lint.sh"
+export LINT_FIRST_ONLY=
 check 'lint calls once with files' grep -Fx -- '-l one.php two.php' "$LINT_ARGS"
 # Docker PHP always supplies the executable name after the image.
 grep -Fq -- 'custom:tag php -v' "$DOCKER_ARGS" && { echo 'ok php docker includes php executable'; passed=$((passed + 1)); } || { echo 'not ok php docker includes php executable'; failed=$((failed + 1)); }

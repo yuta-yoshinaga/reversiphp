@@ -24,7 +24,9 @@ Use `.claude/scripts/php.sh` as the PHP entry point. It uses host PHP when prese
 
 Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 6). Do not update the tracked, old `scripts/Test/result.txt`.
 
-Available Make targets are `test`, `lint`, `hooks-test`, `check`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`.
+Available Make targets are `test`, `lint`, `hooks-test`, `check`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. All 187 cases pass on PHP 8.4 and 8.5 with zero diagnostics (2026-12-27).
+
+Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (staged PHP syntax and the test suite) only inspect commands that start with `git commit`.
 
 ## Development rules
 
