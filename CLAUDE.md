@@ -14,6 +14,7 @@ Settings are stored in browser `localStorage`. `ReversiPlay::__sleep()` defines 
 bash .claude/scripts/lint.sh
 bash .claude/scripts/minify.sh
 bash .claude/scripts/run-tests.sh
+bash .claude/scripts/container-test.sh  # requires Docker
 for t in .claude/hooks/*.test.sh; do bash "$t" || exit $?; done
 PORT=8080 bash .claude/scripts/serve.sh
 docker pull php:8.5-cli-alpine
@@ -39,7 +40,7 @@ Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (s
 
 ## Git
 
-The default branch and pull request target are `develop`. There is no application deployment or release workflow. Pushes and merges require explicit user instruction in the current session.
+The default branch and pull request target are `develop`. Render automatically deploys `develop` to reversiphp-dev and `master` to production reversiphp from the `Dockerfile`, without waiting for CI results. Deployments and 15 minutes without activity can end games because game sessions are ephemeral. `ReversiSetting::fromRequest()` validates settings. Pushes and merges require explicit user instruction in the current session.
 
 Use Conventional Commits: `<type>[optional scope]: <description>`.
 

@@ -252,6 +252,35 @@ class TestReversiSetting
 			if($var == "#FF0000"){								$cmpCnt++;}
 			if($execCnt == $cmpCnt){							echo " - [OK] reset() SUCCESS\n";$curCnt++;}
 			else												echo " - [Error] reset() $cmpCnt / $execCnt FAILUR \n";
+			// *** fromRequest TEST *** //
+			$defaults = array('mMode' => 0, 'mType' => 2, 'mPlayer' => 1, 'mAssist' => 1, 'mGameSpd' => 1, 'mEndAnim' => 1, 'mMasuCntMenu' => 1, 'mMasuCnt' => 8, 'mPlayCpuInterVal' => 500, 'mPlayDrawInterVal' => 50, 'mEndDrawInterVal' => 100, 'mEndInterVal' => 500, 'mTheme' => 'Darkly', 'mPlayerColor1' => '#FF0000', 'mPlayerColor2' => '#FFFFFF', 'mBackGroundColor' => '#FF00FF', 'mBorderColor' => '#FF0000');
+			$getters = array('mMode' => 'getmMode', 'mType' => 'getmType', 'mPlayer' => 'getmPlayer', 'mAssist' => 'getmAssist', 'mGameSpd' => 'getmGameSpd', 'mEndAnim' => 'getmEndAnim', 'mMasuCntMenu' => 'getmMasuCntMenu', 'mMasuCnt' => 'getmMasuCnt', 'mPlayCpuInterVal' => 'getmPlayCpuInterVal', 'mPlayDrawInterVal' => 'getmPlayDrawInterVal', 'mEndDrawInterVal' => 'getmEndDrawInterVal', 'mEndInterVal' => 'getmEndInterVal', 'mTheme' => 'getmTheme', 'mPlayerColor1' => 'getmPlayerColor1', 'mPlayerColor2' => 'getmPlayerColor2', 'mBackGroundColor' => 'getmBackGroundColor', 'mBorderColor' => 'getmBorderColor');
+			$readSettings = function($obj) use ($getters){ $values = array(); foreach($getters as $key => $getter) $values[$key] = $obj->$getter(); return $values; };
+			$validData = array('mMode' => 1, 'mType' => 1, 'mPlayer' => 2, 'mAssist' => 0, 'mGameSpd' => 2, 'mEndAnim' => 0, 'mMasuCntMenu' => 5, 'mMasuCnt' => 16, 'mPlayCpuInterVal' => 1000, 'mPlayDrawInterVal' => 10000, 'mEndDrawInterVal' => 0, 'mEndInterVal' => 9999, 'mTheme' => 'Cerulean', 'mPlayerColor1' => '#123', 'mPlayerColor2' => '#abcdef', 'mBackGroundColor' => '#ABCDEF', 'mBorderColor' => '#789');
+			$validExpected = array('mMode' => 1, 'mType' => 1, 'mPlayer' => 2, 'mAssist' => 0, 'mGameSpd' => 2, 'mEndAnim' => 0, 'mMasuCntMenu' => 5, 'mMasuCnt' => 16, 'mPlayCpuInterVal' => 1000, 'mPlayDrawInterVal' => 10000, 'mEndDrawInterVal' => 0, 'mEndInterVal' => 9999, 'mTheme' => 'Cerulean', 'mPlayerColor1' => '#123', 'mPlayerColor2' => '#abcdef', 'mBackGroundColor' => '#ABCDEF', 'mBorderColor' => '#789');
+			$allCnt++; if($readSettings(ReversiSetting::fromRequest($validData)) === $validExpected){ echo " - [OK] fromRequest valid settings SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest valid settings FAILUR\n";
+			// 画面からの値は、すべて文字列で届く。
+			$allCnt++; if($readSettings(ReversiSetting::fromRequest(array_map('strval', $validData))) === $validExpected){ echo " - [OK] fromRequest string settings SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest string settings FAILUR\n";
+			$boardSizes = array(6, 8, 10, 12, 14, 16); $boardOk = true;
+			foreach($boardSizes as $size){ $obj = ReversiSetting::fromRequest(array('mMasuCnt' => $size)); if($obj->getmMasuCnt() !== $size) $boardOk = false; }
+			$allCnt++; if($boardOk){ echo " - [OK] fromRequest board sizes SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest board sizes FAILUR\n";
+			$badSizes = array(0, 1, 4, 7, 9, 17, 18, 20, 300, 1000, -1, 'abc', '8abc', ' 8', "8\n", array(8), NULL); $boardBadOk = true;
+			foreach($badSizes as $size){ $obj = ReversiSetting::fromRequest(array('mMasuCnt' => $size)); if($obj->getmMasuCnt() !== 8) $boardBadOk = false; }
+			$allCnt++; if($boardBadOk){ echo " - [OK] fromRequest invalid board sizes SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest invalid board sizes FAILUR\n";
+			$integerBounds = array('mMode' => array(0, 1), 'mType' => array(0, 2), 'mPlayer' => array(1, 2), 'mAssist' => array(0, 1), 'mGameSpd' => array(0, 2), 'mEndAnim' => array(0, 1), 'mMasuCntMenu' => array(0, 5), 'mPlayCpuInterVal' => array(0, 10000), 'mPlayDrawInterVal' => array(0, 10000), 'mEndDrawInterVal' => array(0, 10000), 'mEndInterVal' => array(0, 10000));
+			$boundsOk = true;
+			foreach($integerBounds as $key => $bounds){ $getter = $getters[$key]; foreach(array($bounds[0], $bounds[1]) as $bound){ $obj = ReversiSetting::fromRequest(array($key => $bound)); if($obj->$getter() !== $bound) $boundsOk = false; } foreach(array($bounds[0] - 1, $bounds[1] + 1) as $outside){ $obj = ReversiSetting::fromRequest(array($key => $outside)); if($obj->$getter() !== $defaults[$key]) $boundsOk = false; } }
+			$allCnt++; if($boundsOk){ echo " - [OK] fromRequest integer bounds SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest integer bounds FAILUR\n";
+			$invalidContainersOk = true;
+			foreach(array('not an array', NULL, array()) as $data){ if($readSettings(ReversiSetting::fromRequest($data)) !== $defaults) $invalidContainersOk = false; }
+			$allCnt++; if($invalidContainersOk){ echo " - [OK] fromRequest invalid containers SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest invalid containers FAILUR\n";
+			$badStringsOk = true;
+			foreach(array('<script>', '#12', "#ffffff\n") as $value){ $obj = ReversiSetting::fromRequest(array('mTheme' => $value, 'mPlayerColor1' => $value, 'mPlayerColor2' => $value, 'mBackGroundColor' => $value, 'mBorderColor' => $value)); if($readSettings($obj) !== $defaults) $badStringsOk = false; }
+			$allCnt++; if($badStringsOk){ echo " - [OK] fromRequest invalid strings SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest invalid strings FAILUR\n";
+			$warningCount = 0;
+			set_error_handler(function() use (&$warningCount){ $warningCount++; return true; });
+			try{ ReversiSetting::fromRequest(array('mMasuCnt' => array(8), 'mTheme' => array('x'), 'mPlayerColor1' => NULL)); ReversiSetting::fromRequest('bad'); } finally { restore_error_handler(); }
+			$allCnt++; if($warningCount === 0){ echo " - [OK] fromRequest zero warnings SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest warnings $warningCount FAILUR\n";
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
 		}

@@ -5,6 +5,8 @@
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、PHP で書いたサーバーが行います。
 
+**[遊んでみる](https://reversiphp.onrender.com/)**（しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。止まると対局は消えます）
+
 ![対局中の画面](docs/images/board.png)
 
 ## できること
@@ -41,10 +43,11 @@ php -S 127.0.0.1:8080
 Docker を使う場合は、次のコマンドで起動します。
 
 ```sh
-docker run --rm --init -p 127.0.0.1:8080:8080 -v "$PWD:/app:ro" -w /app php:8.5-cli-alpine php -S 0.0.0.0:8080
+docker build -t reversiphp .
+docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 ```
 
-どちらもリポジトリの直下で実行し、<http://127.0.0.1:8080/> を開いてください。手元で遊ぶための起動方法なので、インターネットに公開するときは Apache などの Web サーバーを使ってください。
+どちらもリポジトリの直下で実行し、<http://127.0.0.1:8080/> を開いてください。`php -S` は手元で遊ぶための起動方法です。
 
 ## 仕組み
 
@@ -68,12 +71,18 @@ docker run --rm --init -p 127.0.0.1:8080:8080 -v "$PWD:/app:ro" -w /app php:8.5-
 | `bash .claude/scripts/run-tests.sh` | テスト |
 | `bash .claude/scripts/lint.sh` | PHP の構文チェック |
 | `bash .claude/scripts/minify.sh` | JavaScript の圧縮版の作り直し（Node.js が必要） |
+| `bash .claude/scripts/container-test.sh` | コンテナの動作確認（Docker が必要） |
 
 テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
 
 画面が読み込むのは、圧縮版の `js/func.min.js` と `js/ReversiSetting.min.js` です。元の `js/func.js` か `js/ReversiSetting.js` を変えたら、圧縮版も作り直してください。
 
 変更は `develop` 向けの Pull Request で送ってください。
+
+| ブランチ | 反映先 |
+|---|---|
+| `develop` | [開発環境](https://reversiphp-dev.onrender.com/) |
+| `master` | [本番環境](https://reversiphp.onrender.com/) |
 
 ## 今後
 
