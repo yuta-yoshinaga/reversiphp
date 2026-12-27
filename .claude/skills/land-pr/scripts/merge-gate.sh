@@ -13,7 +13,7 @@ if [ -n "$head" ] && [ "$head" = "$expected" ]; then say ok "head matches ($head
 if ! checks=$(gh pr checks "$pr" --json bucket,name 2>/dev/null); then
   say FAIL 'cannot read checks (gh command failed)'; echo 'VERDICT: BLOCKED'; exit 1
 fi
-if ! parsed=$(printf '%s' "$checks" | python3 -c 'import json,sys; c=json.load(sys.stdin); print(sum(x.get("bucket")=="pending" for x in c)); print(", ".join(x.get("name","") for x in c if x.get("bucket") not in ("pass","skipping","pending"))); print(len(c))' 2>/dev/null); then
+if ! parsed=$(printf '%s' "$checks" | python3 -c 'import json,sys; c=json.load(sys.stdin); print(sum(x.get("bucket")=="pending" for x in c)); print(", ".join(x.get("name","") for x in c if x.get("bucket") not in ("pass","skipping","pending"))); print(sum(x.get("bucket")!="skipping" for x in c))' 2>/dev/null); then
   say FAIL 'cannot parse checks returned by gh'; echo 'VERDICT: BLOCKED'; exit 1
 fi
 pending=$(printf '%s\n' "$parsed" | sed -n '1p')
@@ -23,6 +23,7 @@ if [ "$pending" = 0 ]; then say ok "no pending checks ($total total)"; else say 
 if [ -z "$failing" ]; then say ok 'no failing, cancelled, or unknown checks'; else say FAIL "failing/cancelled/unknown: $failing"; fail=1; fi
 # Seven checks cover Hook Tests, PHP 8.4, PHP 8.5, Build API Docs, and the CodeQL
 # javascript-typescript, actions, and combined results; fewer means CI is incomplete.
+# Skipped jobs verified nothing (Deploy API Docs is always skipped on a PR), so they do not count.
 if [ "$total" -ge 7 ] 2>/dev/null; then say ok "check count meets floor ($total >= 7)"; else say FAIL "only $total checks reported (need at least 7) -- an empty or incomplete list is not proof of green"; fail=1; fi
 # An empty array satisfies the all-green check above; review text still needs a human read.
 if ! comments=$(gh pr view "$pr" --json comments --jq '[.comments[]]|length' 2>/dev/null); then say FAIL 'cannot retrieve review comments'; fail=1; else say note "$comments review comment(s) -- read them all"; fi

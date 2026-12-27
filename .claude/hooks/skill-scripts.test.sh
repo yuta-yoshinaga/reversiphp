@@ -39,6 +39,7 @@ elif [[ "$1 $2" == 'pr checks' ]]; then
     failing) data='[{"bucket":"fail","name":"broken"},{"bucket":"pass","name":"two"},{"bucket":"pass","name":"three"},{"bucket":"pass","name":"four"},{"bucket":"pass","name":"five"},{"bucket":"pass","name":"six"},{"bucket":"pass","name":"Build API Docs"}]' ;;
     cancel) data='[{"bucket":"cancel","name":"stopped"},{"bucket":"pass","name":"two"},{"bucket":"pass","name":"three"},{"bucket":"pass","name":"four"},{"bucket":"pass","name":"five"},{"bucket":"pass","name":"six"},{"bucket":"pass","name":"Build API Docs"}]' ;;
     six) data='[{"bucket":"pass","name":"one"},{"bucket":"pass","name":"two"},{"bucket":"pass","name":"three"},{"bucket":"pass","name":"four"},{"bucket":"pass","name":"five"},{"bucket":"pass","name":"six"}]' ;;
+    skipped) data='[{"bucket":"pass","name":"one"},{"bucket":"pass","name":"two"},{"bucket":"pass","name":"three"},{"bucket":"pass","name":"four"},{"bucket":"pass","name":"five"},{"bucket":"pass","name":"six"},{"bucket":"skipping","name":"Deploy API Docs"}]' ;;
     *) data='[{"bucket":"pass","name":"one"},{"bucket":"pass","name":"two"},{"bucket":"pass","name":"three"},{"bucket":"pass","name":"four"},{"bucket":"pass","name":"five"},{"bucket":"pass","name":"six"},{"bucket":"pass","name":"Build API Docs"}]' ;;
   esac
   printf '%s\n' "$data"
@@ -53,6 +54,7 @@ PATH="$TMP/bin:$PATH" GH_MODE=green GH_SHA=abc123 bash "$merge" 12 abc123 >"$TMP
 grep -Fq '1 PR review(s)' "$TMP/gate.out" && { echo 'ok - PR review count shown'; PASS=$((PASS+1)); } || { echo 'FAIL - PR review count missing'; FAIL=$((FAIL+1)); }
 grep -Fq 'inline: scripts/Model/Reversi.php:42 reviewer' "$TMP/gate.out" && { echo 'ok - inline path and line shown'; PASS=$((PASS+1)); } || { echo 'FAIL - inline path and line missing'; FAIL=$((FAIL+1)); }
 check 'merge gate six checks blocks' 1 env PATH="$TMP/bin:$PATH" GH_MODE=six GH_SHA=abc123 bash "$merge" 12 abc123
+check 'merge gate does not count skipped jobs' 1 env PATH="$TMP/bin:$PATH" GH_MODE=skipped GH_SHA=abc123 bash "$merge" 12 abc123
 check 'merge gate cancel blocks' 1 env PATH="$TMP/bin:$PATH" GH_MODE=cancel GH_SHA=abc123 bash "$merge" 12 abc123
 check 'merge gate pending blocks' 1 env PATH="$TMP/bin:$PATH" GH_MODE=pending GH_SHA=abc123 bash "$merge" 12 abc123
 check 'merge gate failing blocks' 1 env PATH="$TMP/bin:$PATH" GH_MODE=failing GH_SHA=abc123 bash "$merge" 12 abc123
