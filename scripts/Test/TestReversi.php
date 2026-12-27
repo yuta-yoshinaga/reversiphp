@@ -508,6 +508,35 @@ class TestReversi
 			$actual = array($t->getMasuSts(-1, 0), $t->getMasuSts(0, -1), $t->getMasuStsCnt($black, -1, 0), $t->getMasuStsCnt($white, 0, -1));
 			$check('座標範囲外', $actual === array(-1, -1, -1, -1), array(-1, -1, -1, -1), $actual);
 
+			// 盤の1つ外側の座標と番号は範囲外で、警告を発生させない。配列は最大の20マスで確保されるため、20マスの盤でも確認する。
+			$expected = array(-1, -1, -1, -1, 0, 0, -1, -1, 0, 0, NULL, NULL, NULL, NULL);
+			foreach (array(8, 20) as $size) {
+				$t = new Reversi($size, 20);
+				$t->reset();
+				$warningCnt = 0;
+				set_error_handler(function() use (&$warningCnt) { $warningCnt++; return true; });
+				$actual = array(
+					$t->getMasuSts($size, 0), $t->getMasuSts(0, $size),
+					$t->getMasuStsOld($size, 0), $t->getMasuStsOld(0, $size),
+					$t->getMasuStsEna($black, $size, 0), $t->getMasuStsEna($black, 0, $size),
+					$t->getMasuStsCnt($black, $size, 0), $t->getMasuStsCnt($black, 0, $size),
+					$t->getPassEna($black, $size, 0), $t->getPassEna($black, 0, $size),
+					$t->getPointAnz($black, $size, 0), $t->getPointAnz($black, 0, $size),
+					$t->getPoint($black, $size * $size), $t->getHistory($size * $size)
+				);
+				restore_error_handler();
+				$check($size. 'マス盤の1つ外側は範囲外', $actual === $expected, $expected, $actual);
+				$check($size. 'マス盤の範囲外参照で警告なし', $warningCnt === 0, 0, $warningCnt);
+			}
+
+			// 盤の有効な端と番号の最後の要素は読み取れる。
+			$t = new Reversi(8, 20);
+			$t->reset();
+			$t->setMasuStsForcibly($black, 7, 7);
+			$check('右下角の黒', $t->getMasuSts(7, 7) === $black, $black, $t->getMasuSts(7, 7));
+			$actual = array($t->getPoint($black, 63), $t->getHistory(63));
+			$check('最後の番号は範囲内', is_object($actual[0]) && is_object($actual[1]), 'オブジェクト2件', array(is_object($actual[0]), is_object($actual[1])));
+
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
 		}
