@@ -1,30 +1,84 @@
 # ReversiPHP
-リバーシアルゴリズムをPHPで実装
 
-## Description
-リバーシのアルゴリズムをPHPで実装したプロジェクトです。
-フロントエンドからクリックされたマスの座標を通知されると、そのマスに置けるか否か、置いた結果のマス状況などをレスポンスするようにサーバーサイドが実装されています。
-マスの状況はセッションに保存されており、フロントエンドのGUI設定などはWeb Storageに保存されて、ゲーム開始時にフロントエンドからサーバーへ通知されます。
+[![CI](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Usage
-### Install
+ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、PHP で書いたサーバーが行います。
+
+![対局中の画面](docs/images/board.png)
+
+## できること
+
+- CPU との対戦（弱い・普通・強い、先手か後手を選択）と、1 台での二人対戦
+- 6×6 から 16×16 までの盤
+- 置ける場所と、裏返せる石の数の表示（アシストモード）
+- ゲームの速さと、終了時のアニメーションの切り替え
+- 石、マス、枠線の色と、17 種類のテーマの変更
+
+設定はブラウザに保存されます。設定を適用したときと、ページを再読み込みしたときは、新しい対局が始まります。
+
+### CPU の強さ
+
+| 強さ | 手の選び方 |
+|---|---|
+| 弱い | 置ける場所からランダムに選びます |
+| 普通 | 角を優先し、角の隣をなるべく避けます |
+| 強い | 先の手まで読んで選びます |
+
+## 動かし方
+
 ```sh
 git clone https://github.com/yuta-yoshinaga/reversiphp.git
 cd reversiphp
 ```
 
-### API Document
-[API Document](https://yuta-yoshinaga.github.io/reversiphp/)
+PHP がある場合は、次のコマンドで起動します。動作は PHP 8.4 と 8.5 で確認しています。
 
-## Future Releases
-TensorFlowを使って、AIの更新がしたい。
+```sh
+php -S 127.0.0.1:8080
+```
 
-## Contribution
-1. Fork it  
-2. Create your feature branch  
-3. Commit your changes  
-4. Push to the branch  
-5. Create new Pull Request
+Docker を使う場合は、次のコマンドで起動します。
 
-## License
+```sh
+docker run --rm --init -p 127.0.0.1:8080:8080 -v "$PWD:/app:ro" -w /app php:8.5-cli-alpine php -S 0.0.0.0:8080
+```
+
+どちらもリポジトリの直下で実行し、<http://127.0.0.1:8080/> を開いてください。手元で遊ぶための起動方法なので、インターネットに公開するときは Apache などの Web サーバーを使ってください。
+
+## 仕組み
+
+ブラウザは、押されたマスの座標をサーバーに送ります。サーバーは石を置けるかを判定し、CPU の手まで進めて、描画の指示を JSON で返します。対局の状態は PHP のセッションに保存します。
+
+| 場所 | 役割 |
+|---|---|
+| `index.html`、`js/`、`css/` | 画面（HTML、jQuery、Bootstrap） |
+| `scripts/Controller/index.php` | リクエストの受け付けと JSON の返却 |
+| `scripts/Model/ReversiPlay.php` | 対局の進行と CPU |
+| `scripts/Model/ReversiSearch.php` | 「強い」CPU の先読み |
+| `scripts/Model/Reversi.php` | 盤とルール |
+| `scripts/Test/` | テスト |
+
+クラスと関数の説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversiphp/) で読めます。`develop` にマージするたびに更新されます。
+
+## 開発
+
+| コマンド | 内容 |
+|---|---|
+| `bash .claude/scripts/run-tests.sh` | テスト |
+| `bash .claude/scripts/lint.sh` | PHP の構文チェック |
+| `bash .claude/scripts/minify.sh` | JavaScript の圧縮版の作り直し（Node.js が必要） |
+
+テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
+
+画面が読み込むのは、圧縮版の `js/func.min.js` と `js/ReversiSetting.min.js` です。元の `js/func.js` か `js/ReversiSetting.js` を変えたら、圧縮版も作り直してください。
+
+変更は `develop` 向けの Pull Request で送ってください。
+
+## 今後
+
+TensorFlow を使って、CPU の AI を更新したいと考えています。
+
+## ライセンス
+
 [MIT](LICENSE)
