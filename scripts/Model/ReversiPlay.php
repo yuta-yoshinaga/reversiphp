@@ -194,7 +194,6 @@ class ReversiPlay
 		$this->_mPlayLock = 1;
 		if ($this->_mReversi->getColorEna($this->_mCurColor) == 0) {
 			if ($this->_mReversi->setMasuSts($this->_mCurColor, $y, $x) == 0) {
-				if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) $this->_mReversi->AnalysisReversi($this->_mPassEnaB, $this->_mPassEnaW);
 				if ($this->_mSetting->getmAssist() == ReversiConst::$DEF_ASSIST_ON) {
 					// *** メッセージ送信 *** //
 					$this->execMessage(ReversiConst::$LC_MSG_ERASE_INFO_ALL, NULL);
@@ -515,7 +514,6 @@ class ReversiPlay
 					}
 
 					if ($this->_mReversi->setMasuSts($color, $setY, $setX) == 0) {
-						if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) $this->_mReversi->AnalysisReversi($this->_mPassEnaB, $this->_mPassEnaW);
 						$this->sendDrawMsg($setY, $setX);							// 描画
 						$update = 1;
 					}
@@ -666,7 +664,6 @@ class ReversiPlay
 				$pInfo = $this->_mReversi->getPoint(ReversiConst::$REVERSI_STS_BLACK, rand(0,$pCnt - 1));
 				if ($pInfo != NULL) {
 					$this->_mReversi->setMasuSts(ReversiConst::$REVERSI_STS_BLACK, $pInfo->gety(), $pInfo->getx());
-					if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) $this->_mReversi->AnalysisReversi($this->_mPassEnaB, $this->_mPassEnaW);
 				}
 			}
 		}
