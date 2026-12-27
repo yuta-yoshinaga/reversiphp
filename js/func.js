@@ -187,11 +187,8 @@ $(document).ready(function() {
             reversiSetting.mMasuCnt = DEF_MASU_CNT_16_VAL;
         }
 
-        var oldTheme = reversiSetting.mTheme;
         reversiSetting.mTheme = $("#mTheme .active input").val();
-        $('head link[href=".\/css\/theme\/' + oldTheme + '\/bootstrap.min.css"]').remove();
-        var addEle = '<link href=".\/css\/theme\/' + reversiSetting.mTheme + '\/bootstrap.min.css" rel="stylesheet" media="screen">';
-        $('head').append(addEle);
+        apply_theme();
 
         reversiSetting.mPlayerColor1 = $('#mPlayerColor1 input').val();
         reversiSetting.mPlayerColor2 = $('#mPlayerColor2 input').val();
@@ -292,6 +289,7 @@ function cnvRgbToHex(r, g, b) {
 }
 
 function set_menu_ui() {
+    apply_theme();
     $('#appMenuModal .appMenuGrp label').each(function() {
         $(this).removeClass('active');
     });
@@ -312,10 +310,17 @@ function set_menu_ui() {
     ele = $('#mBackGroundColor input').minicolors('value', reversiSetting.mBackGroundColor);
     ele = $('#mBorderColor input').attr('value', reversiSetting.mBorderColor);
     ele = $('#mBorderColor input').minicolors('value', reversiSetting.mBorderColor);
-    var oldTheme = reversiSetting.mTheme;
-    $('head link[href=".\/css\/theme\/' + oldTheme + '\/bootstrap.min.css"]').remove();
-    var addEle = '<link href=".\/css\/theme\/' + reversiSetting.mTheme + '\/bootstrap.min.css" rel="stylesheet" media="screen">';
-    $('head').append(addEle);
+}
+
+function apply_theme() {
+    var themes = ['Cerulean', 'Cosmo', 'Cyborg', 'Darkly', 'Flatly', 'Journal', 'Lumen', 'Paper', 'Readable', 'Sandstone', 'Simplex', 'Slate', 'Solar', 'Spacelab', 'Superhero', 'United', 'Yeti'];
+    if (themes.indexOf(reversiSetting.mTheme) === -1) {
+        reversiSetting.mTheme = 'Cerulean';
+    }
+    $('head link[data-reversi-theme="true"]').remove();
+    var themeLink = $('<link>').attr({href: './css/theme/' + reversiSetting.mTheme + '/bootstrap.min.css', rel: 'stylesheet', media: 'screen'});
+    themeLink.attr('data-reversi-theme', 'true');
+    $('head').append(themeLink);
 }
 
 function set_masu_size_squer() {

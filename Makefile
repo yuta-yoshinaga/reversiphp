@@ -1,4 +1,4 @@
-.PHONY: run test lint hooks-test check
+.PHONY: run test lint hooks-test check minify
 
 PORT ?= 8080
 
@@ -15,3 +15,6 @@ hooks-test:
 	@for t in .claude/hooks/*.test.sh; do bash "$$t" || exit $$?; done
 
 check: lint test hooks-test
+
+minify:
+	bash .claude/scripts/minify.sh

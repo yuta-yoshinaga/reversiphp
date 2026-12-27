@@ -37,6 +37,8 @@ jobs:
           if [ "${skipped:-0}" -gt 0 ]; then
             echo "note: $skipped test file(s) skipped -- they verified nothing here"
           fi
+      - name: Check minified scripts
+        run: bash .claude/scripts/minify.sh --check
   php:
     name: "PHP ${{ matrix.php }}"
     runs-on: ubuntu-latest
