@@ -97,8 +97,8 @@ class ReversiInteractor
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			リバーシプレイ
 	///	@fn				reversiPlay($y, $x)
-	///	@param[in]		$y				$y 座標
-	///	@param[in]		$x				$x 座標
+	///	@param[in]		$y				縦の位置
+	///	@param[in]		$x				横の位置
 	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2026.12.28

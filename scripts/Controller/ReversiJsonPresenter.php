@@ -40,8 +40,8 @@ class ReversiJsonPresenter implements ReversiOutput
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			マス描画通知を追加
 	///	@fn				drawSingle($y, $x, $sts, $bk, $text)
-	///	@param[in]		$y				$y 座標
-	///	@param[in]		$x				$x 座標
+	///	@param[in]		$y				縦の位置
+	///	@param[in]		$x				横の位置
 	///	@param[in]		$sts			マス状態
 	///	@param[in]		$bk				背景
 	///	@param[in]		$text			表示文字列

@@ -2,11 +2,13 @@
 
 ////////////////////////////////////////////////////////////////////////////////
 ///	@file			index.php
-///	@brief			コントローラー入口
+///	@brief			コントローラー
 ///	@author			Yuta Yoshinaga
-///	@date			2026.12.28
+///	@date			2018.03.02
+///	$Version:		$
+///	$Revision:		$
 ///
-/// Copyright (c) 2026 Yuta Yoshinaga.
+/// Copyright (c) 2018 Yuta Yoshinaga.
 ///
 /// This software is released under the MIT License. See LICENSE.
 ///
@@ -14,15 +16,6 @@
 
 require_once("ReversiSession.php");
 require_once("ReversiWebController.php");
-
-////////////////////////////////////////////////////////////////////////////////
-///	@brief			HTTP 入出力の入口
-///	@fn				index.php
-///	@return			HTTP 応答
-///	@author			Yuta Yoshinaga
-///	@date			2026.12.28
-///
-////////////////////////////////////////////////////////////////////////////////
 
 // *** PHP 警告表示 OFF *** //
 ini_set("display_errors", "Off");

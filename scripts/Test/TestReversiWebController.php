@@ -86,7 +86,10 @@ class TestReversiWebController
 			array('func' => 'reversiPlay', 'y' => '-1', 'x' => '1'),
 			array('func' => 'reversiPlay', 'y' => "1\n", 'x' => '1'),
 			array('func' => 'reversiPlay', 'y' => '100', 'x' => '1'),
-			array('func' => 'reversiPlay', 'y' => '1', 'x' => array('1'))
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => array('1')),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => '-1'),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => "1\n"),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => '100')
 		);
 		$expected = '"\\u30d1\\u30e9\\u30e1\\u30fc\\u30bf\\u304c\\u4e0d\\u6b63\\u3067\\u3059\\u3002"';
 		foreach ($bad as $post) {
