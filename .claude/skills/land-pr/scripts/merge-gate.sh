@@ -21,9 +21,9 @@ failing=$(printf '%s\n' "$parsed" | sed -n '2p')
 total=$(printf '%s\n' "$parsed" | sed -n '3p')
 if [ "$pending" = 0 ]; then say ok "no pending checks ($total total)"; else say FAIL "$pending check(s) pending -- wait for them to finish"; fail=1; fi
 if [ -z "$failing" ]; then say ok 'no failing, cancelled, or unknown checks'; else say FAIL "failing/cancelled/unknown: $failing"; fail=1; fi
-# Five checks cover Hook Tests, PHP 8.4, PHP 8.5, and the CodeQL
-# javascript-typescript and actions analyses; fewer means CI is incomplete.
-if [ "$total" -ge 5 ] 2>/dev/null; then say ok "check count meets floor ($total >= 5)"; else say FAIL "only $total checks reported (need at least 5) -- an empty or incomplete list is not proof of green"; fail=1; fi
+# Six checks cover Hook Tests, PHP 8.4, PHP 8.5, and the CodeQL
+# javascript-typescript, actions, and combined results; fewer means CI is incomplete.
+if [ "$total" -ge 6 ] 2>/dev/null; then say ok "check count meets floor ($total >= 6)"; else say FAIL "only $total checks reported (need at least 6) -- an empty or incomplete list is not proof of green"; fail=1; fi
 # An empty array satisfies the all-green check above; review text still needs a human read.
 if ! comments=$(gh pr view "$pr" --json comments --jq '[.comments[]]|length' 2>/dev/null); then say FAIL 'cannot retrieve review comments'; fail=1; else say note "$comments review comment(s) -- read them all"; fi
 # Review bodies can contain findings even when the review state is not blocking.
