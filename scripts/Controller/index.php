@@ -8,16 +8,12 @@
 ///	$Version:		$
 ///	$Revision:		$
 ///
-/// Copyright (c) 2018 Yuta Yoshinaga. All Rights reserved.
+/// Copyright (c) 2018 Yuta Yoshinaga.
 ///
-/// - 本ソフトウェアの一部又は全てを無断で複写複製（コピー）することは、
-///   著作権侵害にあたりますので、これを禁止します。
-/// - 本製品の使用に起因する侵害または特許権その他権利の侵害に関しては
-///   当社は一切その責任を負いません。
+/// This software is released under the MIT License. See LICENSE.
 ///
 ////////////////////////////////////////////////////////////////////////////////
 
-	require_once("../debuglib.php");
 	require_once("../Model/ReversiPlay.php");
 
 	// *** PHP 警告表示 OFF *** //
@@ -109,14 +105,10 @@
 	///
 	////////////////////////////////////////////////////////////////////////////////
 	function return_json($result){
-		if(isset($_POST["aj_debug"]))
-			print_a($result);
-		else{
-			header('Access-Control-Allow-Origin: null');
-			header('Access-Control-Allow-Credentials: true');
-			header('Content-Type: application/json');
-			echo json_encode($result);
-		}
+		header('Access-Control-Allow-Origin: null');
+		header('Access-Control-Allow-Credentials: true');
+		header('Content-Type: application/json');
+		echo json_encode($result);
 		session_write_close();
 		exit;
 	}
@@ -131,18 +123,6 @@
 	////////////////////////////////////////////////////////////////////////////////
 	function return_error($result){
 		echo($result);
-	}
-
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			Ajax出力
-	///	@fn				print_ajax()
-	///	@return			実行結果json
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.03.02
-	///
-	////////////////////////////////////////////////////////////////////////////////
-	function print_ajax($msg){
-		if(isset($_POST["aj_debug"])) print_a($msg);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -239,16 +219,6 @@
 		///
 		////////////////////////////////////////////////////////////////////////////////
 		function __destruct(){}
-
-		////////////////////////////////////////////////////////////////////////////////
-		///	@brief			Ajaxテスト
-		///	@fn				test()
-		///	@return			ありません
-		///	@author			Yuta Yoshinaga
-		///	@date			2018.03.02
-		///
-		////////////////////////////////////////////////////////////////////////////////
-		public function test(){print_ajax($_POST);}
 
 		////////////////////////////////////////////////////////////////////////////////
 		///	@brief			設定反映
