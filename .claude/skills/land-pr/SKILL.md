@@ -13,7 +13,7 @@ Run the read-only gate and review its output:
 bash .claude/skills/land-pr/scripts/merge-gate.sh <pr-number> [expected-head-sha]
 ```
 
-The gate checks that the PR head matches the expected commit, no checks are pending or failing, and at least six checks were reported. The floor is six because a pull request reports Hook Tests, PHP 8.4, PHP 8.5, Analyze (javascript-typescript), Analyze (actions), and the combined CodeQL result.
+The gate checks that the PR head matches the expected commit, no checks are pending or failing, and at least seven checks were reported. The floor is seven because a pull request reports Hook Tests, PHP 8.4, PHP 8.5, Build API Docs, Analyze (javascript-typescript), Analyze (actions), and the combined CodeQL result.
 
 Read all review comments, including inline comments, and confirm whether outdated comments were addressed:
 
