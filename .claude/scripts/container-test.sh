@@ -57,6 +57,40 @@ if [ "$code" = 200 ] && [ "$count" = 64 ]; then ok 'ignores an impossible board 
 code=$(status --data-urlencode 'func=<script>alert(1)</script>' "$api")
 if [ "$code" = 400 ] && ! grep -q '<script' "$tmp/body" && grep -qi '^content-type: text/plain' "$tmp/head"; then ok 'does not echo an unknown function'; else ng "an unknown function answered $code"; fi
 
+# The page depends on the exact replies. After an intended change, run with
+# UPDATE_GOLDEN=1 and review the difference.
+golden="$root/.claude/scripts/container-test.golden"
+rm -f "$tmp/jar"
+replay() {
+  local name=$1; shift
+  echo "## $name"
+  curl -s -m 10 -D "$tmp/head" -o "$tmp/body" -b "$tmp/jar" -c "$tmp/jar" "$@" "$api"
+  tr -d '\r' <"$tmp/head" | grep -iE '^(HTTP|Access-Control|Content-Type|Set-Cookie):?' | sed -E 's/PHPSESSID=[^;]+/PHPSESSID=*/'
+  # One drawing instruction per line keeps differences readable.
+  sed 's/},{/},\n{/g' "$tmp/body"
+  echo
+}
+{
+  replay 'no function' -d a=b
+  replay 'unknown function' -d func=nope
+  replay 'function is a list' -d 'func[]=reset'
+  replay 'reset before any setting' -d func=reset
+  replay 'settings are missing' -d func=setSetting
+  replay 'settings are not a list' -d func=setSetting -d para=x
+  replay 'two players on 6x6 with assist' -d func=setSetting -d 'para[mMode]=1' -d 'para[mAssist]=1' -d 'para[mMasuCnt]=6'
+  replay 'legal move' -d func=reversiPlay -d y=1 -d x=3
+  replay 'occupied square' -d func=reversiPlay -d y=1 -d x=3
+  replay 'outside the board' -d func=reversiPlay -d y=6 -d x=0
+  replay 'no x' -d func=reversiPlay -d y=1
+  replay 'no y' -d func=reversiPlay -d x=1
+  replay 'negative y' -d func=reversiPlay -d y=-1 -d x=1
+  replay 'y is a list' -d func=reversiPlay -d 'y[]=1' -d x=1
+  replay 'the game goes on after bad requests' -d func=reversiPlay -d y=1 -d x=2
+  replay 'reset' -d func=reset
+} >"$tmp/replies"
+if [ "${UPDATE_GOLDEN:-}" = 1 ]; then cp "$tmp/replies" "$golden"; echo 'note the recorded replies were rewritten'; fi
+if diff -u "$golden" "$tmp/replies"; then ok 'replies match the recorded ones'; else ng 'replies differ from the recorded ones'; fi
+
 if [ "$(docker exec "$cid" id -u)" != 0 ]; then ok 'does not run as root'; else ng 'runs as root'; fi
 if docker logs "$cid" 2>&1 | grep -E 'PHP (Warning|Fatal|Deprecated|Notice)|\[error\]|\[emerg\]'; then ng 'the log has errors'; else ok 'the log has no errors'; fi
 exit "$fail"

@@ -1,0 +1,379 @@
+<?php
+
+////////////////////////////////////////////////////////////////////////////////
+///	@file			TestReversiWebController.php
+///	@brief			WebController テスト
+///	@author			Yuta Yoshinaga
+///	@date			2026.12.28
+///
+/// Copyright (c) 2026 Yuta Yoshinaga.
+///
+/// This software is released under the MIT License. See LICENSE.
+///
+////////////////////////////////////////////////////////////////////////////////
+
+require_once("../Controller/ReversiWebController.php");
+
+////////////////////////////////////////////////////////////////////////////////
+///	@class			TestReversiWebController
+///	@brief			WebController の応答と出力通知を確認するクラス
+///
+////////////////////////////////////////////////////////////////////////////////
+class TestReversiWebController
+{
+	private $allCnt = 0;
+	private $curCnt = 0;
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			全ケース実行
+	///	@fn				test_run()
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	public function test_run()
+	{
+		$this->allCnt = 0;
+		$this->curCnt = 0;
+		echo "[TestReversiWebController] Start\n";
+		$this->runCases();
+		$result = $this->allCnt === $this->curCnt ? "SUCCESS" : "FAILUR";
+		echo "[TestReversiWebController] End $this->curCnt / $this->allCnt $result\n\n";
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			応答と通知のケース実行
+	///	@fn				runCases()
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	private function runCases()
+	{
+		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array());
+		$this->check(
+			$res['status'] === 400 &&
+			$res['headers'] === array('Content-Type' => 'text/plain; charset=UTF-8') &&
+			$res['body'] === 'parameter error!',
+			'no func returns exact 400'
+		);
+
+		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array('func' => array('secret')));
+		$this->check(
+			$res['status'] === 400 &&
+			$res['headers'] === array('Content-Type' => 'text/plain; charset=UTF-8') &&
+			$res['body'] === 'func 指定が不正です。',
+			'non-string func returns exact 400'
+		);
+
+		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array('func' => '<script>secret</script>'));
+		$this->check(
+			$res['status'] === 400 &&
+			$res['headers'] === array('Content-Type' => 'text/plain; charset=UTF-8') &&
+			strpos($res['body'], 'script') === false &&
+			strpos($res['body'], 'secret') === false,
+			'bad func does not echo input'
+		);
+
+		$bad = array(
+			array('func' => 'setSetting'),
+			array('func' => 'reversiPlay', 'x' => '1'),
+			array('func' => 'reversiPlay', 'y' => '1'),
+			array('func' => 'reversiPlay', 'y' => array('1'), 'x' => '1'),
+			array('func' => 'reversiPlay', 'y' => '-1', 'x' => '1'),
+			array('func' => 'reversiPlay', 'y' => "1\n", 'x' => '1'),
+			array('func' => 'reversiPlay', 'y' => '100', 'x' => '1'),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => array('1')),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => '-1'),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => "1\n"),
+			array('func' => 'reversiPlay', 'y' => '1', 'x' => '100')
+		);
+		$expected = '"\\u30d1\\u30e9\\u30e1\\u30fc\\u30bf\\u304c\\u4e0d\\u6b63\\u3067\\u3059\\u3002"';
+		foreach ($bad as $post) {
+			$fake = new TestFakeSession();
+			$res = (new ReversiWebController($fake))->handle($post);
+			$this->check(
+				$res['status'] === 200 &&
+				$res['headers'] === $this->jsonHeaders() &&
+				$res['body'] === $expected &&
+				$fake->saves === 0,
+				'bad parameters exact JSON and no save'
+			);
+		}
+
+		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array(
+			'func' => 'setSetting',
+			'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)
+		));
+		$coordinates = array();
+		$events = json_decode($res['body'], true)['callbacks']['funcs'];
+		foreach ($events as $event) {
+			if ($event['func'] === 'DrawSingle') {
+				$coordinates[$event['param1'] . ',' . $event['param2']] = true;
+			}
+		}
+		$this->check(
+			$res['headers'] === $this->jsonHeaders() &&
+			count($coordinates) === 36,
+			'two player 6x6 draws 36 distinct cells'
+		);
+
+		$fake = new TestFakeSession();
+		$controller = new ReversiWebController($fake);
+		$controller->handle(array(
+			'func' => 'setSetting',
+			'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)
+		));
+		$res = $controller->handle(array('func' => 'reversiPlay', 'y' => '1', 'x' => '3'));
+		$expectedBoard = array(
+			array(0, 0, 0, 0, 0, 0),
+			array(0, 0, 0, 1, 0, 0),
+			array(0, 0, 1, 1, 0, 0),
+			array(0, 0, 2, 1, 0, 0),
+			array(0, 0, 0, 0, 0, 0),
+			array(0, 0, 0, 0, 0, 0)
+		);
+		$actualBoard = array();
+		for ($y = 0; $y < 6; $y++) {
+			$row = array();
+			for ($x = 0; $x < 6; $x++) {
+				$row[] = $fake->play->getmReversi()->getMasuSts($y, $x);
+			}
+			$actualBoard[] = $row;
+		}
+		$this->check(
+			$fake->saves === 2 &&
+			$actualBoard === $expectedBoard &&
+			$res['headers'] === $this->jsonHeaders(),
+			'legal move matches expected 6x6 board'
+		);
+
+		$fake = new TestFakeSession();
+		$controller = new ReversiWebController($fake);
+		$controller->handle(array(
+			'func' => 'setSetting',
+			'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)
+		));
+		$res = $controller->handle(array('func' => 'reversiPlay', 'y' => '0', 'x' => '0'));
+		$callbacks = json_decode($res['body'], true)['callbacks']['funcs'];
+		$found = false;
+		foreach ($callbacks as $event) {
+			if ($event['func'] === 'ViewMsgDlg' &&
+				$event['param1'] === 'エラー' &&
+				$event['param2'] === 'そのマスには置けません。') {
+				$found = true;
+			}
+		}
+		$this->check($found && $res['headers'] === $this->jsonHeaders(), 'illegal move reports exact notification');
+
+		$fake = new TestFakeSession();
+		$controller = new ReversiWebController($fake);
+		$controller->handle(array(
+			'func' => 'setSetting',
+			'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)
+		));
+		$controller->handle(array('func' => 'reversiPlay', 'y' => '1', 'x' => '3'));
+		$boardBefore = $this->readBoard($fake->play);
+		$controller->handle(array('func' => '<script>secret</script>', 'y' => '1', 'x' => '2'));
+		$controller->handle(array('func' => 'reversiPlay', 'y' => array('1'), 'x' => '2'));
+		$boardAfterInvalid = $this->readBoard($fake->play);
+		$controller->handle(array('func' => 'reversiPlay', 'y' => '1', 'x' => '2'));
+		$this->check(
+			$boardBefore === $boardAfterInvalid &&
+			$fake->play->getmReversi()->getMasuSts(1, 2) === 2 &&
+			$fake->saves === 3,
+			'play continues after invalid requests without changing board'
+		);
+
+		$fake = new TestFakeSession();
+		$controller = new ReversiWebController($fake);
+		$controller->handle(array(
+			'func' => 'setSetting',
+			'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)
+		));
+		$controller->handle(array('func' => 'setSetting', 'para' => array('mMasuCnt' => 1000)));
+		$this->check($fake->play->getmSetting()->getmMasuCnt() === 8, 'an impossible board size falls back to eight');
+
+		$presenter = new ReversiJsonPresenter();
+		$this->check(
+			$presenter->result() === array('auth' => '[SUCCESS]', 'callbacks' => array()),
+			'empty callbacks JSON shape'
+		);
+
+		$presenter = new ReversiJsonPresenter();
+		$presenter->viewMsgDlg('a', 'b');
+		$presenter->drawSingle(1, 2, 3, 4, 't');
+		$presenter->curColMsg('c');
+		$presenter->curStsMsg('s');
+		$presenter->wait(5);
+		$got = $presenter->result()['callbacks']['funcs'];
+		$expectedEvents = array(
+			array('func' => 'ViewMsgDlg', 'param1' => 'a', 'param2' => 'b'),
+			array('func' => 'DrawSingle', 'param1' => 1, 'param2' => 2, 'param3' => 3, 'param4' => 4, 'param5' => 't'),
+			array('func' => 'CurColMsg', 'param1' => 'c'),
+			array('func' => 'CurStsMsg', 'param1' => 's'),
+			array('func' => 'Wait', 'param1' => 5)
+		);
+		$this->check($got === $expectedEvents, 'five notification names and parameter order');
+
+		$presenter = new ReversiJsonPresenter();
+		$play = new TestFakePlay();
+		new ReversiInteractor($play, $presenter);
+		call_user_func($play->delegates['setViewMsgDlg'], 'a', 'b');
+		call_user_func($play->delegates['setDrawSingle'], 1, 2, 3, 4, 't');
+		call_user_func($play->delegates['setCurColMsg'], 'c');
+		call_user_func($play->delegates['setCurStsMsg'], 's');
+		call_user_func($play->delegates['setWait'], 5);
+		$got = $presenter->result()['callbacks']['funcs'];
+		$this->check($got === $expectedEvents, 'the interactor passes on all five notifications');
+
+		$fake = new TestFakeSession();
+		$controller = new ReversiWebController($fake);
+		$controller->handle(array(
+			'func' => 'setSetting',
+			'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)
+		));
+		$controller->handle(array('func' => 'reversiPlay', 'y' => '1', 'x' => '3'));
+		$controller->handle(array('func' => 'reset'));
+		$expectedBoard = array(
+			array(0, 0, 0, 0, 0, 0),
+			array(0, 0, 0, 0, 0, 0),
+			array(0, 0, 1, 2, 0, 0),
+			array(0, 0, 2, 1, 0, 0),
+			array(0, 0, 0, 0, 0, 0),
+			array(0, 0, 0, 0, 0, 0)
+		);
+		$this->check(
+			$this->readBoard($fake->play) === $expectedBoard && $fake->saves === 3,
+			'reset returns to the first position and saves'
+		);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			6x6 盤面を取得
+	///	@fn				readBoard($play)
+	///	@param[in]		$play			対局
+	///	@return			6x6 盤面
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	private function readBoard($play)
+	{
+		$board = array();
+		for ($y = 0; $y < 6; $y++) {
+			$row = array();
+			for ($x = 0; $x < 6; $x++) {
+				$row[] = $play->getmReversi()->getMasuSts($y, $x);
+			}
+			$board[] = $row;
+		}
+		return $board;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			JSON 応答ヘッダー取得
+	///	@fn				jsonHeaders()
+	///	@return			JSON 応答ヘッダー
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	private function jsonHeaders()
+	{
+		return array(
+			'Access-Control-Allow-Origin' => 'null',
+			'Access-Control-Allow-Credentials' => 'true',
+			'Content-Type' => 'application/json'
+		);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			ケース結果を記録
+	///	@fn				check($ok, $name)
+	///	@param[in]		$ok				判定結果
+	///	@param[in]		$name			ケース名
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	private function check($ok, $name)
+	{
+		$this->allCnt++;
+		if ($ok) {
+			$this->curCnt++;
+			echo " - [OK] $name SUCCESS\n";
+		} else {
+			echo " - [Error] $name FAILUR\n";
+		}
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///	@class			TestFakeSession
+///	@brief			インメモリのセッション代替
+///
+////////////////////////////////////////////////////////////////////////////////
+class TestFakeSession
+{
+	public $play = null;
+	public $saves = 0;
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			対局を取得
+	///	@fn				load()
+	///	@return			対局
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	public function load()
+	{
+		if ($this->play === null) {
+			$this->play = new ReversiPlay();
+		}
+		return $this->play;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			対局を保存
+	///	@fn				save($play)
+	///	@param[in]		$play			対局
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	public function save($play)
+	{
+		$this->play = $play;
+		$this->saves++;
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+///	@class			TestFakePlay
+///	@brief			設定された Delegate を記録する対局の代替
+///
+////////////////////////////////////////////////////////////////////////////////
+class TestFakePlay
+{
+	public $delegates = array();
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			setXxx に渡された Delegate を記録
+	///	@fn				__call($name, $args)
+	///	@param[in]		$name			メソッド名
+	///	@param[in]		$args			引数
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	///
+	////////////////////////////////////////////////////////////////////////////////
+	public function __call($name, $args)
+	{
+		$this->delegates[$name] = $args[0];
+	}
+}
+
+?>
