@@ -1,0 +1,65 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/commit-sanity.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking staged content for conflict markers..."
+          },
+          {
+            "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/git-restore-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking for uncommitted changes a restore would discard..."
+          },
+          {
+            "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/proc-kill-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking for process-pattern commands that could kill their shell..."
+          },
+          {
+            "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/unquoted-heredoc-backtick-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking unquoted heredoc bodies for shell command substitution..."
+          },
+          {
+            "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/worktree-branch-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking for branch updates affecting another worktree..."
+          },
+          {
+            "type": "command",
+            "command": "cmd=$(jq -r '.tool_input.command // \"\"'); if printf '%s' \"$cmd\" | grep -qE '(^|[^[:alnum:]_-])git[[:space:]]+add[[:space:]]+(-A|--all|\\.)([[:space:]/]|$)'; then jq -nc '{hookSpecificOutput:{hookEventName:\"PreToolUse\",permissionDecision:\"deny\",permissionDecisionReason:\"Blocked: 無関係なファイルやビルド生成物を巻き込むため。パス指定で add すること\"}}'; else echo '{}'; fi",
+            "timeout": 5,
+            "statusMessage": "Guarding against bulk git add..."
+          },
+          {
+            "type": "command",
+            "command": "cmd=$(jq -r '.tool_input.command // \"\"'); case \"$cmd\" in git\\ commit*) root=$(git rev-parse --show-toplevel) || exit 1; if git -C \"$root\" diff --cached --name-only -- \"*.php\" | grep -q .; then tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; if bash \"$root/.claude/scripts/run-tests.sh\" >\"$tmp\" 2>&1; then echo '{}'; else rc=$?; tailout=$(tail -n 40 \"$tmp\"); jq -nc --arg msg \"$tailout\" --arg code \"$rc\" '{hookSpecificOutput:{hookEventName:\"PreToolUse\",permissionDecision:\"deny\",permissionDecisionReason:(\"Blocked: run-tests.sh exited \"+$code+\":\\n\"+$msg)}}'; fi; else echo '{}'; fi ;; *) echo '{}' ;; esac",
+            "timeout": 120,
+            "statusMessage": "Running the PHP test suite..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}\"; f=$(jq -r '.tool_response.filePath // .tool_input.file_path // \"\"'); case \"$f\" in *.php) case \"$f\" in /*) path=$f ;; *) path=\"$root/$f\" ;; esac; output=$(bash \"$root/.claude/scripts/php.sh\" -l < \"$path\" 2>&1); rc=$?; if [ \"$rc\" -ne 0 ]; then jq -nc --arg file \"$f\" --arg output \"$output\" --arg code \"$rc\" '{decision:\"block\",reason:(\"PHP syntax check failed for \"+$file+\" (exit \"+$code+\"):\\n\"+$output)}'; fi ;; esac; exit 0",
+            "statusMessage": "Checking PHP syntax..."
+          }
+        ]
+      }
+    ]
+  }
+}
