@@ -21,10 +21,10 @@ failing=$(printf '%s\n' "$parsed" | sed -n '2p')
 total=$(printf '%s\n' "$parsed" | sed -n '3p')
 if [ "$pending" = 0 ]; then say ok "no pending checks ($total total)"; else say FAIL "$pending check(s) pending -- wait for them to finish"; fail=1; fi
 if [ -z "$failing" ]; then say ok 'no failing, cancelled, or unknown checks'; else say FAIL "failing/cancelled/unknown: $failing"; fail=1; fi
-# Eight checks cover Container, Hook Tests, PHP 8.4, PHP 8.5, Build API Docs, and the CodeQL
+# Nine checks cover Container, Hook Tests, Shared Page, PHP 8.4, PHP 8.5, Build API Docs, and the CodeQL
 # javascript-typescript, actions, and combined results; fewer means CI is incomplete.
 # Skipped jobs verified nothing (Deploy API Docs is always skipped on a PR), so they do not count.
-if [ "$total" -ge 8 ] 2>/dev/null; then say ok "check count meets floor ($total >= 8)"; else say FAIL "only $total checks reported (need at least 8) -- an empty or incomplete list is not proof of green"; fail=1; fi
+if [ "$total" -ge 9 ] 2>/dev/null; then say ok "check count meets floor ($total >= 9)"; else say FAIL "only $total checks reported (need at least 9) -- an empty or incomplete list is not proof of green"; fail=1; fi
 # An empty array satisfies the all-green check above; review text still needs a human read.
 if ! comments=$(gh pr view "$pr" --json comments --jq '[.comments[]]|length' 2>/dev/null); then say FAIL 'cannot retrieve review comments'; fail=1; else say note "$comments review comment(s) -- read them all"; fi
 # Review bodies can contain findings even when the review state is not blocking.

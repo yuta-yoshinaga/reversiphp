@@ -1,104 +1,231 @@
 var reversiSetting = new ReversiSetting();
-var reversiSettingBk = reversiSetting;
 var storage = localStorage;
 
-$(document).ready(function() {
-    function callbacks(obj) {
+// What differs between the sites that use this page. The second argument of Reversi.start changes it.
+var siteOptions = {
+    url: './FrontController', // where commands are sent
+    assets: './', // the directory that contains css/theme
+    storage: 'go', // the end of the names in localStorage
+    headers: {}, // headers for each command
+    para: 'json', // how settings are sent (json: a JSON string, fields: form fields)
+    dialect: 'current', // the names in replies and settings (current, legacy)
+    features: ['resume', 'redraw', 'undo', 'Moves', 'GameResult', 'Type3'] // what the server supports
+};
+
+function can(feature) {
+    return siteOptions.features.indexOf(feature) >= 0;
+}
+
+// settingToSend puts the settings into the form of the server. The legacy names are mMode and so on.
+function settingToSend(setting) {
+    var para = setting;
+    if (siteOptions.dialect == 'legacy') {
+        para = {};
+        Object.keys(setting).forEach(function(key) { para['m' + key] = setting[key]; });
+    }
+    return siteOptions.para == 'fields' ? para : $.stringify(para);
+}
+
+// eventsOf returns the list of events in a reply.
+function eventsOf(response) {
+    if (siteOptions.dialect != 'legacy') return response.Callbacks.Funcs;
+    var funcs = response.callbacks.funcs || []; // a list, or an object with the keys "0", "1", ...; without events it can be missing
+    var events = [];
+    Object.keys(funcs).forEach(function(key) {
+        var event = { Function: funcs[key].func };
+        for (var i = 1; i <= 5; i++) {
+            var value = funcs[key]['param' + i];
+            event['Param' + i] = value == null ? '' : String(value);
+        }
+        // The title is the only sign that the game is over. A result without a player does not
+        // count for the record.
+        if (event.Function == 'ViewMsgDlg' && event.Param1 == 'ゲーム終了') events.push({ Function: 'GameResult' });
+        events.push(event);
+    });
+    return events;
+}
+
+var Reversi = {
+    // start creates the page inside element. A document can have one of them.
+    start: function(element, options) {
+        // A legacy server has none of the additional features, unless the options name some.
+        if (options && options.dialect == 'legacy') siteOptions.features = [];
+        $.extend(siteOptions, options);
+        $(element).html(REVERSI_MARKUP);
+        if (!can('Type3')) $('#mType input[value="3"]').parent().remove();
+        if (!can('Moves')) $('#mRecord').prevAll().remove();
+        if (!can('GameResult')) $('#mRecord').prev('hr').addBack().nextAll().addBack().remove();
+        $(startPage);
+        $(window).on('load', set_masu_size_squer);
+    }
+};
+
+function startPage() {
+    var sending = false; // waiting for a reply
+    var drawing = false; // drawing a reply
+    var gameReady = false; // the server has a game with the settings of the page
+    var boardStale = false; // a reply was lost, so the board may be out of date
+    // How to start: resume continues an unfinished game, setSetting starts a new one.
+    // A new game that could not be started yet stays wanted after a reload, instead of the old game.
+    var startCommand = can("resume") && !sessionStorage.getItem("newGame") ? "resume" : "setSetting";
+    var startAgain = false; // start a game as soon as the reply has arrived
+    var timers = [];
+    var resultCounted = false; // the result of this game is in the record
+
+    // data-busy is true while the page ignores the board. The browser tests wait for it.
+    function showBusy() {
+        $('.reversi_field').attr('data-busy', String(sending || drawing));
+    }
+
+    function callbacks(obj, undone) {
         var wait_time = 0;
+        var result = findResult(obj);
+        drawing = true;
+        showBusy();
         Object.keys(obj).forEach(function(key) {
-            console.log(obj[key]);
-            if (obj[key].func == "Wait"){
-                wait_time += Number(obj[key].param1);
+            if (obj[key].Function == "Wait") {
+                wait_time += Number(obj[key].Param1);
             }
-            setTimeout(function (param) {
-                if (param.func == "ViewMsgDlg") {
-                    viewMsgDlg(param.param1, param.param2);
-                } else if (param.func == "DrawSingle") {
-                    drawSingle(param.param1, param.param2, param.param3, param.param4, param.param5);
-                } else if (param.func == "CurColMsg") {
-                    curColMsg(param.param1);
-                } else if (param.func == "CurStsMsg") {
-                    curStsMsg(param.param1);
+            timers.push(setTimeout(function(param) {
+                if (param.Function == "ViewMsgDlg") {
+                    if (result && param.Param1) showResult(param.Param1, param.Param2, result);
+                    else viewMsgDlg(param.Param1, param.Param2, 3000);
+                } else if (param.Function == "Moves") {
+                    showMoves(param.Param1);
+                    // A disabled button would keep the focus, and the keyboard would lose its place.
+                    if (!param.Param2 && $('.undo').is(':focus')) $('.square-wrapper[tabindex="0"]').focus();
+                    $('.undo').prop('disabled', !param.Param2);
+                } else if (param.Function == "LastMove") {
+                    markLastMove(param.Param1, param.Param2, undone);
+                } else if (param.Function == "DrawSingle") {
+                    drawSingle(param.Param1, param.Param2, param.Param3, param.Param4, param.Param5);
+                } else if (param.Function == "CurColMsg") {
+                    curColMsg(param.Param1);
+                } else if (param.Function == "CurStsMsg") {
+                    curStsMsg(param.Param1);
                 }
-            }, wait_time, obj[key]);
+            }, wait_time, obj[key]));
+        });
+        timers.push(setTimeout(stopDrawing, wait_time));
+    }
+
+    function findResult(funcs) {
+        return funcs.filter(function(param) { return param.Function == "GameResult"; })[0];
+    }
+
+    function stopDrawing() {
+        timers.forEach(clearTimeout);
+        timers = [];
+        drawing = false;
+        showBusy();
+    }
+
+    function send(data, onSuccess, onFail) {
+        sending = true;
+        showBusy();
+        var notice = setTimeout(function() {
+            $('.net_msg').show();
+        }, 500);
+        $.ajax({
+            url: siteOptions.url,
+            type: 'POST',
+            dataType: 'json',
+            timeout: 90000, // a sleeping server takes a while to start
+            headers: siteOptions.headers,
+            data: data,
+        }).always(function() {
+            clearTimeout(notice);
+            $('.net_msg').hide();
+            sending = false;
+            showBusy();
+        }).done(function(response) {
+            $('.game_msg.connection').remove();
+            var events = eventsOf(response);
+            // Count the result even if the game is reset before or while it is drawn, but only once
+            // when it is drawn again.
+            var result = findResult(events);
+            if (result && !resultCounted) {
+                resultCounted = true;
+                countResult(result);
+            }
+            if (startAgain) startGame();
+            else onSuccess(events);
+        }).fail(function(jqXHR) {
+            if (startAgain) startGame();
+            else onFail(jqXHR);
         });
     }
 
-    function setSetting(reversiSetting) {
-        $.ajax({
-            url: "scripts/Controller/index.php",
-            type: 'POST',
-            data: {
-                func: "setSetting",
-                para: reversiSetting,
-            },
-            beforeSend: function(xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('meta[name="csrf-token"]').attr('content'));
-            },
-            xhrFields: { withCredentials: true },
-        }).done(function(response, textStatus, jqXHR) {
-            // 成功時処理
-            // レスポンスデータはパースされた上でresponseに渡される
-            console.log('done');
-            console.log(response);
-            callbacks(response.callbacks.funcs);
-        }).fail(function(jqXHR, textStatus, errorThrown) {
-            // 失敗時処理
-            console.log('fall');
-        }).always(function(data_or_jqXHR, textStatus, jqXHR_or_errorThrown) {
-            // doneまたはfail実行後の共通処理
-        });
+    function connectionError() {
+        $('.game_msg.connection').remove();
+        viewMsgDlg('通信エラー', '通信に失敗しました。盤を押すと、もう一度つなぎます。', 0).addClass('connection');
     }
 
-    function reset() {
-        $.ajax({
-            url: "scripts/Controller/index.php",
-            type: 'POST',
-            data: {
-                func: "reset",
-            },
-            beforeSend: function(xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('meta[name="csrf-token"]').attr('content'));
-            },
-            xhrFields: { withCredentials: true },
-        }).done(function(response, textStatus, jqXHR) {
-            // 成功時処理
-            // レスポンスデータはパースされた上でresponseに渡される
-            console.log('done');
-            console.log(response);
-            callbacks(response.callbacks.funcs);
-        }).fail(function(jqXHR, textStatus, errorThrown) {
-            // 失敗時処理
-            console.log('fall');
-        }).always(function(data_or_jqXHR, textStatus, jqXHR_or_errorThrown) {
-            // doneまたはfail実行後の共通処理
-        });
+    function newGame() {
+        startCommand = "setSetting";
+        sessionStorage.setItem("newGame", "1");
+        startGame();
     }
 
-    function reversiPlay(y, x) {
-        $.ajax({
-            url: "scripts/Controller/index.php",
-            type: 'POST',
-            data: {
-                func: "reversiPlay",
-                y: y,
-                x: x,
-            },
-            beforeSend: function(xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('meta[name="csrf-token"]').attr('content'));
-            },
-            xhrFields: { withCredentials: true },
-        }).done(function(response, textStatus, jqXHR) {
-            // 成功時処理
-            // レスポンスデータはパースされた上でresponseに渡される
-            console.log('done');
-            console.log(response);
-            callbacks(response.callbacks.funcs);
-        }).fail(function(jqXHR, textStatus, errorThrown) {
-            // 失敗時処理
-            console.log('fall');
-        }).always(function(data_or_jqXHR, textStatus, jqXHR_or_errorThrown) {
-            // doneまたはfail実行後の共通処理
+    // startGame starts a game with the settings of the page.
+    function startGame() {
+        stopDrawing();
+        $('.game_msg').remove();
+        gameReady = false;
+        startAgain = sending;
+        if (sending) return;
+        send({ func: startCommand, para: settingToSend(reversiSetting) }, function(events) {
+            gameReady = true;
+            sessionStorage.removeItem("newGame");
+            boardStale = false;
+            resultCounted = false;
+            callbacks(events);
+        }, connectionError);
+    }
+
+    // gameLost starts again with the same settings, because the server no longer has the game.
+    function gameLost() {
+        var focused = $('.square-wrapper:focus');
+        var at = focused.length ? [focused.data('y'), focused.data('x')] : null;
+        appInit();
+        if (at) squareAt(at[0], at[1]).focus();
+        newGame();
+        viewMsgDlg('対局が切れました', 'サーバーに対局が残っていないため、同じ設定で新しい対局を始めます。', 10000);
+    }
+
+    // Some legacy servers answer 409 when the game is lost, but others do not report it. With those,
+    // the game is lost when the server refuses a square that the page shows as legal.
+    function refusedLegalMove(data, events) {
+        return siteOptions.dialect == 'legacy' && data.func == 'reversiPlay' &&
+            Number(squareAt(data.y, data.x).data('drawn')[3]) > 0 &&
+            events.some(function(event) { return event.Function == 'ViewMsgDlg' && event.Param1 == 'エラー'; });
+    }
+
+    // command carries on the game with a move or an undo.
+    function command(data) {
+        if (sending || drawing) return;
+        if (!gameReady) {
+            startGame();
+            return;
+        }
+        if (boardStale && !can("redraw")) {
+            newGame();
+            viewMsgDlg('通信が切れました', '対局の続きが分からないため、同じ設定で新しい対局を始めます。', 10000);
+            return;
+        }
+        // The server may have played the move whose reply was lost, so draw the board again first.
+        var sent = boardStale ? { func: "redraw" } : data;
+        send(sent, function(events) {
+            boardStale = false;
+            if (refusedLegalMove(sent, events)) gameLost();
+            else callbacks(events, sent.func == "undo");
+        }, function(jqXHR) {
+            if (jqXHR.status == 409) {
+                gameLost();
+            } else {
+                boardStale = true;
+                connectionError();
+            }
         });
     }
 
@@ -119,101 +246,161 @@ $(document).ready(function() {
             letterCase: jQuery(this).attr('data-letterCase') || 'lowercase',
             opacity: jQuery(this).attr('data-opacity'),
             position: jQuery(this).attr('data-position') || 'bottom left',
-            change: function(hex, opacity) {
-                if (!hex) return;
-                if (typeof console === 'object') {
-                    //console.log(hex + ' ' + this.id);
-                }
-            },
             theme: 'bootstrap'
         });
     });
-    //storage.clear();
-    var lReversiSetting = storage.getItem('appSetting');
+    // storage.clear();
+    var lReversiSetting = storage.getItem('appSetting-' + siteOptions.storage);
     if (lReversiSetting != null) reversiSetting = JSON.parse(lReversiSetting);
-    else storage.setItem('appSetting', JSON.stringify(reversiSetting));
-    if (reversiSetting.mPlayerColor1 === undefined) reversiSetting.mPlayerColor1 = '#000000';
-    if (reversiSetting.mPlayerColor2 === undefined) reversiSetting.mPlayerColor2 = '#ffffff';
-    if (reversiSetting.mBackGroundColor === undefined) reversiSetting.mBackGroundColor = '#00ff00';
-    if (reversiSetting.mBorderColor === undefined) reversiSetting.mBorderColor = '#000000';
-    // *** 設定値をメニューに反映 *** //
-    set_menu_ui();
-    // *** マスを用意 *** //
+    else storage.setItem('appSetting-' + siteOptions.storage, JSON.stringify(reversiSetting));
+    setColors(reversiSetting, reversiSetting, new ReversiSetting());
+    set_menu_ui(reversiSetting);
+    set_theme(reversiSetting.Theme);
+    showRecord();
+    $('.game_msgs').on('click', '.close', function() {
+        $(this).parent().remove();
+    });
     appInit();
-    setSetting(reversiSetting);
-    //reset();
-    // *** クリックイベント *** //
+    startGame();
+    // playing reports whether a game is going on. More than the first 4 stones means that somebody has moved.
+    function playing() {
+        // Until the first reply arrives, there may be a game to continue.
+        if (!gameReady) return startCommand == "resume";
+        return !resultCounted && $('.stone_black, .stone_white').length > 4;
+    }
     $('.reversi_field').on('click', '.square-wrapper', function() {
         var curX = $(this).data('x');
         var curY = $(this).data('y');
-        console.log('x = ' + curX + ',y = ' + curY);
-        reversiPlay(curY, curX);
+        command({ func: "reversiPlay", y: curY, x: curX });
+    });
+    // Keys on the board. Tab stops only at the square that had the focus last.
+    $('.reversi_field').on('focus', '.square-wrapper', function() {
+        $('.square-wrapper[tabindex="0"]').attr('tabindex', -1);
+        $(this).attr('tabindex', 0);
+    }).on('keydown', '.square-wrapper', function(e) {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        var y = $(this).data('y');
+        var x = $(this).data('x');
+        var last = reversiSetting.MasuCnt - 1;
+        var target = {
+            ArrowUp: [y - 1, x], ArrowDown: [y + 1, x], ArrowLeft: [y, x - 1], ArrowRight: [y, x + 1],
+            Home: [y, 0], End: [y, last]
+        }[e.key];
+        if (target) squareAt(target[0], target[1]).focus();
+        else if ((e.key == 'Enter' || e.key == ' ') && !e.originalEvent.repeat) $(this).click();
+        else if (e.key != 'Enter' && e.key != ' ') return;
+        e.preventDefault(); // the arrows and the space bar must not scroll the page
+    });
+    $('.reversi_field').on('click', '.undo', function() {
+        command({ func: "undo" });
+    });
+    // Clearing the record cannot be undone, so ask first.
+    $('#recordModal').on('click', '.clear', function() {
+        $('#recordModal').addClass('asking').find('.keep_record').focus();
+    }).on('click', '.keep_record, .clear_record', function() {
+        if ($(this).hasClass('clear_record')) {
+            storage.removeItem('record-' + siteOptions.storage);
+            showRecord();
+        }
+        $('#recordModal').removeClass('asking').find('.clear').focus();
+    }).on('hidden.bs.modal', function() {
+        $('#recordModal').removeClass('asking');
     });
     $('.reversi_field').on('click', '.reset', function() {
-        reset();
+        if (playing()) $('#resetModal').modal('show');
+        else newGame();
     });
-    $('.reversi_field').on('click', '.setting', function() {
-        reversiSettingBk = reversiSetting;
-    });
-    $('#appMenuModal').on('click', '.btn-primary', function() {
-        reversiSetting.mMode = $("#mMode .active input").val();
-        reversiSetting.mType = $("#mType .active input").val();
-        reversiSetting.mPlayer = $("#mPlayer .active input").val();
-        reversiSetting.mAssist = $("#mAssist .active input").val();
-        reversiSetting.mGameSpd = $("#mGameSpd .active input").val();
-        if (reversiSetting.mGameSpd == DEF_GAME_SPD_FAST) {
-            reversiSetting.mPlayCpuInterVal = DEF_GAME_SPD_FAST_VAL2;
-            reversiSetting.mPlayDrawInterVal = DEF_GAME_SPD_FAST_VAL;
-        } else if (reversiSetting.mGameSpd == DEF_GAME_SPD_MID) {
-            reversiSetting.mPlayCpuInterVal = DEF_GAME_SPD_MID_VAL2;
-            reversiSetting.mPlayDrawInterVal = DEF_GAME_SPD_MID_VAL;
-        } else if (reversiSetting.mGameSpd == DEF_GAME_SPD_SLOW) {
-            reversiSetting.mPlayCpuInterVal = DEF_GAME_SPD_SLOW_VAL2;
-            reversiSetting.mPlayDrawInterVal = DEF_GAME_SPD_SLOW_VAL;
+    $('#resetModal').on('shown.bs.modal', function() {
+        $(this).find('.btn-default').focus();
+    }).on('hidden.bs.modal', function() {
+        $('.reset').focus();
+    }).on('click', '.btn-primary', newGame);
+    // chosenSetting returns the values chosen in the dialog.
+    function chosenSetting() {
+        var setting = $.extend({}, reversiSetting);
+        setting.Mode = Number($("#mMode .active input").val());
+        setting.Type = Number($("#mType .active input").val());
+        setting.Player = Number($("#mPlayer .active input").val());
+        setting.Assist = Number($("#mAssist .active input").val());
+        setting.GameSpd = Number($("#mGameSpd .active input").val());
+        if (setting.GameSpd == DEF_GAME_SPD_FAST) {
+            setting.PlayCpuInterVal = DEF_GAME_SPD_FAST_VAL2;
+            setting.PlayDrawInterVal = DEF_GAME_SPD_FAST_VAL;
+        } else if (setting.GameSpd == DEF_GAME_SPD_MID) {
+            setting.PlayCpuInterVal = DEF_GAME_SPD_MID_VAL2;
+            setting.PlayDrawInterVal = DEF_GAME_SPD_MID_VAL;
+        } else if (setting.GameSpd == DEF_GAME_SPD_SLOW) {
+            setting.PlayCpuInterVal = DEF_GAME_SPD_SLOW_VAL2;
+            setting.PlayDrawInterVal = DEF_GAME_SPD_SLOW_VAL;
         }
-        reversiSetting.mEndAnim = $("#mEndAnim .active input").val();
-        reversiSetting.mMasuCntMenu = $("#mMasuCntMenu .active input").val();
-        if (reversiSetting.mMasuCntMenu == DEF_MASU_CNT_6) {
-            reversiSetting.mMasuCnt = DEF_MASU_CNT_6_VAL;
-        } else if (reversiSetting.mMasuCntMenu == DEF_MASU_CNT_8) {
-            reversiSetting.mMasuCnt = DEF_MASU_CNT_8_VAL;
-        } else if (reversiSetting.mMasuCntMenu == DEF_MASU_CNT_10) {
-            reversiSetting.mMasuCnt = DEF_MASU_CNT_10_VAL;
-        } else if (reversiSetting.mMasuCntMenu == DEF_MASU_CNT_12) {
-            reversiSetting.mMasuCnt = DEF_MASU_CNT_12_VAL;
-        } else if (reversiSetting.mMasuCntMenu == DEF_MASU_CNT_14) {
-            reversiSetting.mMasuCnt = DEF_MASU_CNT_14_VAL;
-        } else if (reversiSetting.mMasuCntMenu == DEF_MASU_CNT_16) {
-            reversiSetting.mMasuCnt = DEF_MASU_CNT_16_VAL;
+        setting.EndAnim = Number($("#mEndAnim .active input").val());
+        setting.MasuCntMenu = Number($("#mMasuCntMenu .active input").val());
+        if (setting.MasuCntMenu == DEF_MASU_CNT_6) {
+            setting.MasuCnt = DEF_MASU_CNT_6_VAL;
+        } else if (setting.MasuCntMenu == DEF_MASU_CNT_8) {
+            setting.MasuCnt = DEF_MASU_CNT_8_VAL;
+        } else if (setting.MasuCntMenu == DEF_MASU_CNT_10) {
+            setting.MasuCnt = DEF_MASU_CNT_10_VAL;
+        } else if (setting.MasuCntMenu == DEF_MASU_CNT_12) {
+            setting.MasuCnt = DEF_MASU_CNT_12_VAL;
+        } else if (setting.MasuCntMenu == DEF_MASU_CNT_14) {
+            setting.MasuCnt = DEF_MASU_CNT_14_VAL;
+        } else if (setting.MasuCntMenu == DEF_MASU_CNT_16) {
+            setting.MasuCnt = DEF_MASU_CNT_16_VAL;
         }
+        setting.Theme = $("#mTheme .active input").val();
+        setColors(setting, {
+            PlayerColor1: $('#mPlayerColor1 input').val(),
+            PlayerColor2: $('#mPlayerColor2 input').val(),
+            BackGroundColor: $('#mBackGroundColor input').val(),
+            BorderColor: $('#mBorderColor input').val()
+        }, reversiSetting);
+        return setting;
+    }
 
-        reversiSetting.mTheme = $("#mTheme .active input").val();
-        apply_theme();
-
-        reversiSetting.mPlayerColor1 = $('#mPlayerColor1 input').val();
-        reversiSetting.mPlayerColor2 = $('#mPlayerColor2 input').val();
-        reversiSetting.mBackGroundColor = $('#mBackGroundColor input').val();
-        reversiSetting.mBorderColor = $('#mBorderColor input').val();
-
-        storage.setItem('appSetting', JSON.stringify(reversiSetting));
+    // applySetting stores the chosen settings and uses them.
+    function applySetting(setting) {
+        var newPlay = playSettings(setting) !== playSettings(reversiSetting);
+        reversiSetting = setting;
+        storage.setItem('appSetting-' + siteOptions.storage, JSON.stringify(reversiSetting));
+        $('#appMenuModal').modal('hide');
+        set_theme(reversiSetting.Theme);
+        if (!newPlay) {
+            // Only the look changes, so the game goes on.
+            redrawSquares();
+            return;
+        }
         appInit();
-        setSetting(reversiSetting);
-        reset();
-        console.log(reversiSetting);
+        newGame();
+    }
+
+    $('#appMenuModal').on('click', '.apply', function() {
+        var setting = chosenSetting();
+        if (playing() && playSettings(setting) !== playSettings(reversiSetting)) {
+            // Do not store the settings yet. After a reload, the game could not continue with them.
+            $('#appMenuModal').addClass('asking').find('.back').focus();
+            // A second click on the apply button must not answer the question.
+            var start = $('#appMenuModal .start').prop('disabled', true);
+            setTimeout(function() { start.prop('disabled', false); }, 700);
+        } else {
+            applySetting(setting);
+        }
+    });
+    $('#appMenuModal').on('click', '.start', function() {
+        applySetting(chosenSetting());
+    });
+    $('#appMenuModal').on('click', '.back', function() {
+        $('#appMenuModal').removeClass('asking').find('.apply').focus();
     });
     $('#appMenuModal').on('click', '.btn-warning', function() {
-        // *** デフォルト設定 *** //
-        reversiSetting = new ReversiSetting();
-        set_menu_ui();
+        // The defaults have no effect until they are applied.
+        set_menu_ui(new ReversiSetting());
     });
-    $('#appMenuModal').on('click', '.btn-default', function() {
-        // *** キャンセル *** //
-        reversiSetting = reversiSettingBk;
-        set_menu_ui();
-    });
-    // *** ダイアログクローズイベント *** //
     $('#appMenuModal').on('hidden.bs.modal', function() {
-        console.log("appMenuModal close");
+        // Closing without applying brings back the current settings.
+        $('#appMenuModal').removeClass('asking');
+        $('.setting').focus(); // keeps the place of the keyboard, also after the board was built again
+        set_menu_ui(reversiSetting);
     });
 
     var rs_timer = false;
@@ -222,21 +409,16 @@ $(document).ready(function() {
             clearTimeout(rs_timer);
         }
         rs_timer = setTimeout(function() {
-            // *** 画面リサイズ処理 *** //
             set_masu_size_squer();
         }, 200);
     });
-});
-
-$(window).load(function() {
-    set_masu_size_squer();
-});
+}
 
 function cnvHexToRgb(hexVal) {
     var str = hexVal.toString();
 
     if (str.length < 6) {
-        // #abcをa,b,cに分割
+        // split #abc into a, b, c
         var hex_3digit = str.match(/^#([0-9a-fA-F]{1})([0-9a-fA-F]{1})([0-9a-fA-F]{1})/);
         // aa
         var hex_r = hex_3digit[1] + hex_3digit[1];
@@ -245,7 +427,7 @@ function cnvHexToRgb(hexVal) {
         // cc
         var hex_b = hex_3digit[3] + hex_3digit[3];
     } else {
-        // #abcdefをab,cd,efに分割
+        // split #abcdef into ab, cd, ef
         var hex_6digit = str.match(/^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})/);
         // ab
         var hex_r = hex_6digit[1];
@@ -255,7 +437,6 @@ function cnvHexToRgb(hexVal) {
         var hex_b = hex_6digit[3];
     }
 
-    // 16進数から10進数へ
     var rgb_r = parseInt(hex_r, 16);
     var rgb_g = parseInt(hex_g, 16);
     var rgb_b = parseInt(hex_b, 16);
@@ -273,12 +454,11 @@ function cnvRgbToHex(r, g, b) {
     var rgb_g = g.toString(10);
     var rgb_b = b.toString(10);
 
-    // 10進数から16進数へ
     var hex_r = (parseInt(rgb_r)).toString(16);
     var hex_g = (parseInt(rgb_g)).toString(16);
     var hex_b = (parseInt(rgb_b)).toString(16);
 
-    // 1桁の場合は0をつける
+    // two digits for each color
     hex_r = hex_r.replace(/(^[0-9a-fA-F]{1}$)/, '0$1');
     hex_g = hex_g.replace(/(^[0-9a-fA-F]{1}$)/, '0$1');
     hex_b = hex_b.replace(/(^[0-9a-fA-F]{1}$)/, '0$1');
@@ -288,95 +468,109 @@ function cnvRgbToHex(r, g, b) {
     return hex;
 }
 
-function set_menu_ui() {
-    apply_theme();
+function set_menu_ui(setting) {
     $('#appMenuModal .appMenuGrp label').each(function() {
         $(this).removeClass('active');
     });
     var ele;
-    ele = $('#mMode input[value="' + Number(reversiSetting.mMode) + '"]').parent().addClass('active');
-    ele = $('#mType input[value="' + Number(reversiSetting.mType) + '"]').parent().addClass('active');
-    ele = $('#mPlayer input[value="' + Number(reversiSetting.mPlayer) + '"]').parent().addClass('active');
-    ele = $('#mAssist input[value="' + Number(reversiSetting.mAssist) + '"]').parent().addClass('active');
-    ele = $('#mGameSpd input[value="' + Number(reversiSetting.mGameSpd) + '"]').parent().addClass('active');
-    ele = $('#mEndAnim input[value="' + Number(reversiSetting.mEndAnim) + '"]').parent().addClass('active');
-    ele = $('#mMasuCntMenu input[value="' + Number(reversiSetting.mMasuCntMenu) + '"]').parent().addClass('active');
-    ele = $('#mTheme input[value="' + reversiSetting.mTheme + '"]').parent().addClass('active');
-    ele = $('#mPlayerColor1 input').attr('value', reversiSetting.mPlayerColor1);
-    ele = $('#mPlayerColor1 input').minicolors('value', reversiSetting.mPlayerColor1);
-    ele = $('#mPlayerColor2 input').attr('value', reversiSetting.mPlayerColor2);
-    ele = $('#mPlayerColor2 input').minicolors('value', reversiSetting.mPlayerColor2);
-    ele = $('#mBackGroundColor input').attr('value', reversiSetting.mBackGroundColor);
-    ele = $('#mBackGroundColor input').minicolors('value', reversiSetting.mBackGroundColor);
-    ele = $('#mBorderColor input').attr('value', reversiSetting.mBorderColor);
-    ele = $('#mBorderColor input').minicolors('value', reversiSetting.mBorderColor);
+    ele = $('#mMode input[value="' + Number(setting.Mode) + '"]').parent().addClass('active');
+    ele = $('#mType input[value="' + Number(setting.Type) + '"]').parent().addClass('active');
+    ele = $('#mPlayer input[value="' + Number(setting.Player) + '"]').parent().addClass('active');
+    ele = $('#mAssist input[value="' + Number(setting.Assist) + '"]').parent().addClass('active');
+    ele = $('#mGameSpd input[value="' + Number(setting.GameSpd) + '"]').parent().addClass('active');
+    ele = $('#mEndAnim input[value="' + Number(setting.EndAnim) + '"]').parent().addClass('active');
+    ele = $('#mMasuCntMenu input[value="' + Number(setting.MasuCntMenu) + '"]').parent().addClass('active');
+    ele = $('#mTheme input[value="' + setting.Theme + '"]').parent().addClass('active');
+    $('#appMenuModal .appMenuGrp .active input').prop('checked', true);
+    ele = $('#mPlayerColor1 input').attr('value', setting.PlayerColor1);
+    ele = $('#mPlayerColor1 input').minicolors('value', setting.PlayerColor1);
+    ele = $('#mPlayerColor2 input').attr('value', setting.PlayerColor2);
+    ele = $('#mPlayerColor2 input').minicolors('value', setting.PlayerColor2);
+    ele = $('#mBackGroundColor input').attr('value', setting.BackGroundColor);
+    ele = $('#mBackGroundColor input').minicolors('value', setting.BackGroundColor);
+    ele = $('#mBorderColor input').attr('value', setting.BorderColor);
+    ele = $('#mBorderColor input').minicolors('value', setting.BorderColor);
 }
 
-function apply_theme() {
-    var themes = ['Cerulean', 'Cosmo', 'Cyborg', 'Darkly', 'Flatly', 'Journal', 'Lumen', 'Paper', 'Readable', 'Sandstone', 'Simplex', 'Slate', 'Solar', 'Spacelab', 'Superhero', 'United', 'Yeti'];
-    if (themes.indexOf(reversiSetting.mTheme) === -1) {
-        reversiSetting.mTheme = 'Cerulean';
-    }
-    $('head link[data-reversi-theme="true"]').remove();
-    var themeLink = $('<link>').attr({href: './css/theme/' + reversiSetting.mTheme + '/bootstrap.min.css', rel: 'stylesheet', media: 'screen'});
-    themeLink.attr('data-reversi-theme', 'true');
-    $('head').append(themeLink);
+// playSettings returns the settings that affect the game, so not the theme and the colors.
+function playSettings(s) {
+    return [s.Mode, s.Type, s.Player, s.Assist, s.GameSpd, s.EndAnim, s.MasuCnt].join();
+}
+
+// setColors sets the colors, and takes the one of fallback for a value that is no color.
+function setColors(setting, colors, fallback) {
+    ['PlayerColor1', 'PlayerColor2', 'BackGroundColor', 'BorderColor'].forEach(function(key) {
+        var valid = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(colors[key]);
+        setting[key] = valid ? colors[key] : fallback[key];
+    });
+}
+
+function set_theme(theme) {
+    $('head link[href*="/css/theme/"]').remove();
+    $('<link rel="stylesheet" media="screen">').attr('href', siteOptions.assets + 'css/theme/' + encodeURIComponent(theme) + '/bootstrap.min.css').appendTo('head');
 }
 
 function set_masu_size_squer() {
     var devHeight = $(window).height();
     var devWidth = $(window).width();
-    var devOffset = 100;
+    var messageHeight = 100; // the texts and buttons below the board
+    var sideMargin = 10;
     var masuSize;
     var viewSize;
-    console.log('height : ' + devHeight + 'px');
-    console.log('width : ' + devWidth + 'px');
-    if (devHeight < devWidth) {
-        // *** 縦幅の方が狭い *** //
-        viewSize = (devHeight - devOffset);
-    } else {
-        // *** 横幅の方が狭い *** //
-        viewSize = (devWidth - devOffset);
-    }
-    masuSize = (viewSize / reversiSetting.mMasuCnt);
-    $('.reversi_field').width((Math.ceil(masuSize * reversiSetting.mMasuCnt) + 1) + 'px');
-    $('.reversi_field').height((Math.ceil(masuSize * reversiSetting.mMasuCnt) + 1) + 'px');
+    viewSize = Math.min(devHeight - messageHeight, devWidth - sideMargin);
+    masuSize = (viewSize / reversiSetting.MasuCnt);
+    placeMessages(devHeight - viewSize - messageHeight, (devWidth - viewSize) / 2);
+    $('.reversi_field').width((Math.ceil(masuSize * reversiSetting.MasuCnt) + 1) + 'px');
+    $('.reversi_field').height((Math.ceil(masuSize * reversiSetting.MasuCnt) + 1) + 'px');
     $('.reversi_field .square-wrapper').each(function() {
         $(this).css('width', masuSize + 'px');
         $(this).css('height', masuSize + 'px');
     });
     $('.reversi_field .square-wrapper .content').each(function() {
         $(this).css('line-height', (masuSize * 0.9) + 'px');
+        $(this).css('font-size', Math.min(24, masuSize * 0.65) + 'px');
+    });
+}
+
+// placeMessages shows messages in the free space below or beside the board, or over the board when
+// both are too small.
+function placeMessages(below, beside) {
+    var isBelow = below >= 135;
+    var isBeside = !isBelow && beside >= 200;
+    $('.game_msgs').toggleClass('below', isBelow).toggleClass('beside', isBeside).css({
+        height: isBelow ? below : '',
+        width: isBeside ? Math.min(320, beside - 16) : ''
     });
 }
 
 function appInit() {
     $('.reversi_field').empty();
-    for (var i = 0; i < reversiSetting.mMasuCnt; i++) {
-        var row = $('<div class="my_row"><\/div>');
+    var board = $('<div class="board" role="grid" aria-label="盤。矢印キーで動き、Enter で石を置きます"><\/div>').appendTo('.reversi_field');
+    for (var i = 0; i < reversiSetting.MasuCnt; i++) {
+        var row = $('<div class="my_row" role="row"><\/div>');
         row.addClass('pos_row' + String(i));
-        $('.reversi_field').append(row);
-        for (var j = 0; j < reversiSetting.mMasuCnt; j++) {
-            var ele = $('<div class="square-wrapper"><div class="spacer"><div class="content"><\/div><\/div><\/div>');
+        board.append(row);
+        for (var j = 0; j < reversiSetting.MasuCnt; j++) {
+            var ele = $('<div class="square-wrapper" role="gridcell" tabindex="-1"><div class="spacer"><div class="content"><\/div><\/div><\/div>');
             ele.addClass('pos_x' + String(j));
             ele.addClass('pos_y' + String(i));
             ele.attr('data-x', String(j));
             ele.attr('data-y', String(i));
-            ele.css('border-color', reversiSetting.mBorderColor);
+            ele.css('border-color', reversiSetting.BorderColor);
             $('.pos_row' + String(i)).append(ele);
         }
     }
     $('.reversi_field').append('<div class="clearfix"><\/div>');
-    // *** メッセージ領域配置 *** //
     $('.reversi_field').append('<div class="cur_col_msg"><\/div>');
     $('.reversi_field').append('<div class="cur_sts_msg"><\/div>');
-    // *** ボタン配置 *** //
-    $('.reversi_field').append('<div class="col-xs-3">&nbsp;<\/div>');
-    $('.reversi_field').append('<div class="col-xs-3"><button type="button" class="btn btn-primary btn-sm reset">リセット<\/button><\/div>');
-    $('.reversi_field').append('<div class="col-xs-3"><button type="button" class="btn btn-info btn-sm setting" data-toggle="modal" data-target="#appMenuModal">設定<\/button><\/div>');
-    $('.reversi_field').append('<div class="col-xs-3">&nbsp;<\/div>');
-    $('.reversi_field').append('<div class="clearfix"><\/div>');
+    var buttons = $('<div class="game_buttons"><\/div>').appendTo('.reversi_field');
+    buttons.append('<button type="button" class="btn btn-primary btn-sm reset">リセット<\/button>');
+    buttons.append('<button type="button" class="btn btn-info btn-sm setting" data-toggle="modal" data-target="#appMenuModal">設定<\/button>');
+    if (can('Moves') || can('GameResult')) buttons.append('<button type="button" class="btn btn-info btn-sm record" data-toggle="modal" data-target="#recordModal">記録<\/button>');
+    if (can('undo') && can('Moves')) buttons.append('<button type="button" class="btn btn-info btn-sm undo" disabled>待った<\/button>');
+    showMoves('');
     drawAll();
+    board.find('.square-wrapper').first().attr('tabindex', 0);
     set_masu_size_squer();
 }
 
@@ -388,14 +582,137 @@ function drawAll() {
     });
 }
 
-function viewMsgDlg(title, msg) {
-    alert(title + '\n' + msg);
+// redrawSquares draws the current board again with the colors of the settings.
+function redrawSquares() {
+    $('.reversi_field .square-wrapper').each(function() {
+        $(this).css('border-color', reversiSetting.BorderColor);
+        drawSingle.apply(null, $(this).data('drawn'));
+    });
+    showMoves($('#recordModal').data('moves'));
+    $('.cur_col_msg, .cur_sts_msg').each(function() { showPlayers($(this), $(this).text()); });
+}
+
+// viewMsgDlg shows a message that goes away after duration milliseconds. With 0 it stays and has a
+// close button.
+function viewMsgDlg(title, msg, duration) {
+    var ele = $('<div class="game_msg"><\/div>');
+    if (title) ele.append($('<strong><\/strong>').text(title));
+    ele.append($('<div><\/div>').text(msg));
+    if (duration) {
+        setTimeout(function() { ele.remove(); }, duration);
+    } else {
+        ele.addClass('keep').prepend('<button type="button" class="close" aria-label="閉じる">&times;<\/button>');
+    }
+    return ele.appendTo('.game_msgs');
+}
+
+// showPlayers shows a text with the stone of the player before each player's name.
+function showPlayers(ele, text) {
+    ele.empty().append(text.split(/(?=プレイヤー[12])/).map(function(part) {
+        var player = part.match(/^プレイヤー([12])/);
+        return player ? [stoneOf(player[1])[0], document.createTextNode(part)] : document.createTextNode(part);
+    }).flat());
+}
+
+function stoneOf(player) {
+    return $('<span class="stone"><\/span>').css('background-color', reversiSetting['PlayerColor' + player]);
+}
+
+function squareAt(y, x) {
+    return $('.reversi_field .square-wrapper[data-x="' + x + '"][data-y="' + y + '"]');
+}
+
+// squareName returns the name of a square. The upper left corner is a1.
+function squareName(y, x) {
+    return String.fromCharCode(97 + Number(x)) + (Number(y) + 1);
+}
+
+// markLastMove marks the last stone. With -1 it only removes the mark.
+function markLastMove(y, x, undone) {
+    $('.last_move').removeClass('last_move');
+    var square = squareAt(y, x).addClass('last_move');
+    var sts = square.length ? square.data('drawn')[2] : 0;
+    var text = '';
+    if (undone) text = '待ったをしました。' + (sts ? '直前の手は プレイヤー' + sts + 'の ' + squareName(y, x) + ' です' : '');
+    else if (sts) text = 'プレイヤー' + sts + 'が ' + squareName(y, x) + ' に置きました';
+    $('.last_move_text').text(text);
+}
+
+// showMoves lists the moves. "1e3 2f3" means that player 1 moved to e3 and player 2 to f3.
+function showMoves(text) {
+    var moves = text ? text.split(' ') : [];
+    $('#recordModal').data('moves', text);
+    $('#recordModal .no_moves').toggle(!moves.length);
+    $('#recordModal .moves').empty().append(moves.map(function(move) {
+        var player = Number(move.charAt(0));
+        if (!player) return $('<li class="unknown"><\/li>').text('ここまでの手は残っていません');
+        return $('<li><\/li>').append(stoneOf(player), $('<span class="sr-only"><\/span>').text('プレイヤー' + player + ' '), move.slice(1));
+    }));
+}
+
+// The record: wins, losses and draws for each level of the CPU.
+// The order is that of the setting Type. The level between normal and strong was added later, as 3.
+var RECORD_LEVELS = ['弱い', '普通', '強い', 'やや強い'];
+
+function loadRecord() {
+    var saved = null;
+    try {
+        saved = JSON.parse(storage.getItem('record-' + siteOptions.storage));
+    } catch (e) {
+        // an unreadable record counts from 0 again
+    }
+    return RECORD_LEVELS.map(function(_, level) {
+        var counts = saved && saved[level] || {};
+        var clean = {};
+        ['win', 'lose', 'draw'].forEach(function(key) {
+            clean[key] = Number.isInteger(counts[key]) && counts[key] >= 0 ? counts[key] : 0;
+        });
+        return clean;
+    });
+}
+
+// countResult counts a result. It uses the level in the result, because another tab can change the settings.
+function countResult(result) {
+    var player = Number(result.Param2); // 0 for two players
+    var record = loadRecord();
+    var counts = record[Number(result.Param3)];
+    if (!player || !counts) return;
+    var winner = Number(result.Param1);
+    counts[winner == REVERSI_STS_NONE ? 'draw' : winner == player ? 'win' : 'lose']++;
+    try {
+        storage.setItem('record-' + siteOptions.storage, JSON.stringify(record));
+    } catch (e) {
+        return; // the result is still shown when it cannot be stored
+    }
+    showRecord();
+}
+
+function showResult(title, msg, result) {
+    var level = Number(result.Param3);
+    if (Number(result.Param2) && RECORD_LEVELS[level]) msg += '\n戦績 ' + recordText(level);
+    $('.game_msg.result').remove();
+    viewMsgDlg(title, msg, 0).addClass('result');
+}
+
+function recordText(level) {
+    var counts = loadRecord()[level];
+    return RECORD_LEVELS[level] + ': ' + counts.win + '勝 ' + counts.lose + '敗 ' + counts.draw + '分';
+}
+
+function showRecord() {
+    var levels = can('Type3') ? [0, 1, 3, 2] : [0, 1, 2]; // the weakest first
+    $('#mRecord ul').empty().append(levels.map(function(level) {
+        return $('<li><\/li>').text(recordText(level));
+    }));
 }
 
 function drawSingle(y, x, sts, bk, text) {
-    var tgtEle = $('.reversi_field .square-wrapper[data-x="' + x + '"][data-y="' + y + '"]');
+    var tgtEle = squareAt(y, x);
     var tgtEle2 = tgtEle.find('.content');
-    // *** 石の状態変更 *** //
+    tgtEle.data('drawn', [y, x, sts, bk, text]);
+    var state = Number(sts) ? 'プレイヤー' + sts + 'の石' : Number(bk) ? '置けます' : '空き';
+    tgtEle.attr('aria-label', squareName(y, x) + ' ' + state);
+    // The stone.
     if (sts == REVERSI_STS_NONE) {
         tgtEle2.removeClass('stone_white');
         tgtEle2.removeClass('stone_black');
@@ -403,20 +720,19 @@ function drawSingle(y, x, sts, bk, text) {
     } else if (sts == REVERSI_STS_BLACK) {
         tgtEle2.removeClass('stone_white');
         tgtEle2.addClass('stone_black');
-        tgtEle2.css('background-color', reversiSetting.mPlayerColor1);
+        tgtEle2.css('background-color', reversiSetting.PlayerColor1);
     } else if (sts == REVERSI_STS_WHITE) {
         tgtEle2.addClass('stone_white');
         tgtEle2.removeClass('stone_black');
-        tgtEle2.css('background-color', reversiSetting.mPlayerColor2);
+        tgtEle2.css('background-color', reversiSetting.PlayerColor2);
     }
-    // *** マスの状態変更 *** //
-    var bkCol = reversiSetting.mBackGroundColor;
+    // The square.
+    var bkCol = reversiSetting.BackGroundColor;
     if (bk == 1) {
         tgtEle.removeClass('cell_back_green');
         tgtEle.removeClass('cell_back_magenta');
         tgtEle.removeClass('cell_back_red');
         tgtEle.addClass('cell_back_blue');
-        // *** 色変換 *** //
         var cnvCol = cnvHexToRgb(bkCol);
         cnvCol.g -= 127;
         if (cnvCol.g < 0) cnvCol.g += 255;
@@ -428,7 +744,6 @@ function drawSingle(y, x, sts, bk, text) {
         tgtEle.removeClass('cell_back_magenta');
         tgtEle.addClass('cell_back_red');
         tgtEle.removeClass('cell_back_blue');
-        // *** 色変換 *** //
         var cnvCol = cnvHexToRgb(bkCol);
         cnvCol.r += 255;
         if (255 < cnvCol.r) cnvCol.r -= 255;
@@ -442,7 +757,6 @@ function drawSingle(y, x, sts, bk, text) {
         tgtEle.addClass('cell_back_magenta');
         tgtEle.removeClass('cell_back_red');
         tgtEle.removeClass('cell_back_blue');
-        // *** 色変換 *** //
         var cnvCol = cnvHexToRgb(bkCol);
         cnvCol.r += 255;
         if (255 < cnvCol.r) cnvCol.r -= 255;
@@ -456,15 +770,17 @@ function drawSingle(y, x, sts, bk, text) {
         tgtEle.removeClass('cell_back_blue');
     }
     tgtEle.css('background-color', bkCol);
-    // *** テキストの状態変更 *** //
-    if (text == '0' || text == 0) text = "";
+    // The number of stones that a move would turn.
+    if (text == '0' || text == 0) {
+        text = "";
+    }
     tgtEle2.text(text);
 }
 
 function curColMsg(text) {
-    $('.cur_col_msg').text(text);
+    showPlayers($('.cur_col_msg'), text);
 }
 
 function curStsMsg(text) {
-    $('.cur_sts_msg').text(text);
+    showPlayers($('.cur_sts_msg'), text);
 }
