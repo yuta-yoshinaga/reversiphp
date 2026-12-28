@@ -40,6 +40,24 @@ for path in /README.md /Dockerfile /.git/config /CLAUDE.md /scripts/Test/Test.ph
   case "$code" in 403|404) ok "hides $path" ;; *) ng "$path answered $code" ;; esac
 done
 
+# Page files keep their names across releases, so browsers must ask before reusing
+# one, and an unchanged file must not be sent again.
+header() { tr -d '\r' <"$tmp/head" | sed -n "s/^$1: //Ip"; }
+for path in / /js/func.min.js /css/style.css /fonts/glyphicons-halflings-regular.woff2; do
+  for encoding in identity gzip; do
+    status -H "Accept-Encoding: $encoding" "$base$path" >/dev/null
+    cache=$(header Cache-Control); etag=$(header ETag)
+    again=$(status -H "Accept-Encoding: $encoding" -H "If-None-Match: $etag" "$base$path")
+    if [ "$cache" = no-cache ] && [ -n "$etag" ] && [ "$again" = 304 ]; then
+      ok "browsers check $path again ($encoding)"
+    else
+      ng "$path ($encoding): Cache-Control '$cache', ETag '$etag', second request $again"
+    fi
+  done
+done
+status -d func=reset "$base/scripts/Controller/index.php" >/dev/null
+case "$(header Cache-Control)" in *no-store*) ok 'replies are never stored' ;; *) ng "a reply has Cache-Control '$(header Cache-Control)'" ;; esac
+
 # The second request must see the game that the first one stored in the session.
 # Count the stones drawn, once per square.
 draws() { python3 -c 'import json,sys; print(len({(str(f["param1"]), str(f["param2"])) for f in json.load(open(sys.argv[1]))["callbacks"].get("funcs", []) if f["func"]=="DrawSingle" and f["param3"]}))' "$tmp/body" 2>/dev/null || echo error; }
