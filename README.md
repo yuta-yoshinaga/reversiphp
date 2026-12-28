@@ -55,7 +55,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 
 | 場所 | 役割 |
 |---|---|
-| `index.html`、`js/`、`css/` | 画面（HTML、jQuery、Bootstrap） |
+| `index.html`、`manifest.json`、`js/`、`css/`、`images/`、`fonts/` | [reversigo](https://github.com/yuta-yoshinaga/reversigo) から取り込む画面 |
 | `scripts/Controller/index.php` | リクエストの入口 |
 | `scripts/Controller/` のほかのファイル | リクエストの解釈、対局の操作、JSON への変換、セッションの保存 |
 | `scripts/Model/ReversiPlay.php` | 対局の進行と CPU |
@@ -71,12 +71,12 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 |---|---|
 | `bash .claude/scripts/run-tests.sh` | テスト |
 | `bash .claude/scripts/lint.sh` | PHP の構文チェック |
-| `bash .claude/scripts/minify.sh` | JavaScript の圧縮版の作り直し（Node.js が必要） |
+| `bash .claude/scripts/shared-page.sh check` | reversigo から取り込んだ画面の確認 |
 | `bash .claude/scripts/container-test.sh` | コンテナの動作確認（Docker が必要） |
 
 テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
 
-画面が読み込むのは、圧縮版の `js/func.min.js` と `js/ReversiSetting.min.js` です。元の `js/func.js` か `js/ReversiSetting.js` を変えたら、圧縮版も作り直してください。
+画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。このリポジトリでは編集せず、reversigo で直してから `bash .claude/scripts/shared-page.sh sync <tag>` で取り込みます。版は `.claude/scripts/shared-page.version` に記録され、CI の Shared Page が一致を確認します。違いは `index.html` の起動行と `og:image` だけです。設定はブラウザの `localStorage` に `appSetting-php` として保存します。
 
 変更は `develop` 向けの Pull Request で送ってください。
 

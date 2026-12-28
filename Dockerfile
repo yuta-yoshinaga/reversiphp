@@ -31,7 +31,7 @@ RUN set -eux; \
 
 # Copy only what the page needs, so tests and repository files are never served.
 WORKDIR /var/www/html
-COPY index.html ./
+COPY index.html manifest.json ./
 COPY css/ ./css/
 COPY fonts/ ./fonts/
 COPY images/ ./images/
