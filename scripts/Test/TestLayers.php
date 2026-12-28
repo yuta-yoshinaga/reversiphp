@@ -26,7 +26,7 @@ class TestLayers
 	private const CONTROLLER_REQUIRES = array(
 		'index.php' => array('ReversiSession.php', 'ReversiWebController.php'),
 		'ReversiSession.php' => array('../Model/ReversiPlay.php'),
-		'ReversiWebController.php' => array('../Model/ReversiSetting.php', 'ReversiInteractor.php', 'ReversiJsonPresenter.php'),
+		'ReversiWebController.php' => array('../Model/ReversiSetting.php', '../Model/ReversiPlay.php', 'ReversiInteractor.php', 'ReversiJsonPresenter.php'),
 		'ReversiJsonPresenter.php' => array('ReversiOutput.php'),
 		'ReversiInteractor.php' => array('../Model/ReversiPlay.php', 'ReversiOutput.php'),
 		'ReversiOutput.php' => array(),

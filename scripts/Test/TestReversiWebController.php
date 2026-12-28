@@ -104,6 +104,29 @@ class TestReversiWebController
 			);
 		}
 
+		$emptyBody = '{"auth":"","callbacks":{}}';
+		for ($y = 0; $y < 20; $y++) {
+			for ($x = 0; $x < 20; $x++) {
+				$fake = new TestFakeSession();
+				$res = (new ReversiWebController($fake))->handle(array('func' => 'reversiPlay', 'y' => (string)$y, 'x' => (string)$x));
+				$this->check($res['status'] === 409 && $res['body'] === $emptyBody && $res['headers'] === $this->jsonHeaders() && $fake->saves === 0 && $fake->play === NULL, 'no-game reversiPlay rejects coordinate ' . $y . ',' . $x);
+			}
+		}
+
+		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array('func' => 'reset'));
+		$this->check($res['status'] === 409 && $res['body'] === $emptyBody && $res['headers'] === $this->jsonHeaders() && $fake->saves === 0 && $fake->play === NULL, 'no-game reset returns exact 409 without saving');
+		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array('func' => 'reversiPlay', 'x' => '1'));
+		$this->check($res['status'] === 200 && $res['body'] === $expected && $fake->saves === 0 && $fake->play === NULL, 'missing y is parameter error before no-game check');
+
+		$fake = new TestFakeSession();
+		$controller = new ReversiWebController($fake);
+		$res = $controller->handle(array('func' => 'reset'));
+		$started = $controller->handle(array('func' => 'setSetting', 'para' => array('mMode' => 1, 'mType' => 0, 'mPlayer' => 2, 'mMasuCnt' => 6)));
+		$moved = $controller->handle(array('func' => 'reversiPlay', 'y' => '1', 'x' => '3'));
+		$this->check($res['status'] === 409 && $started['status'] === 200 && $fake->play instanceof ReversiPlay && $moved['status'] === 200 && $fake->saves === 2, 'setSetting starts a game after 409 and legal play succeeds');
+
 		$fake = new TestFakeSession();
 		$res = (new ReversiWebController($fake))->handle(array(
 			'func' => 'setSetting',
@@ -328,9 +351,6 @@ class TestFakeSession
 	////////////////////////////////////////////////////////////////////////////////
 	public function load()
 	{
-		if ($this->play === null) {
-			$this->play = new ReversiPlay();
-		}
 		return $this->play;
 	}
 
