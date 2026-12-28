@@ -13,8 +13,6 @@ Content-Type: text/plain; charset=UTF-8
 func 指定が不正です。
 ## reset before any setting
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"DrawSingle","param1":0,"param2":0,"param3":0,"param4":0,"param5":0},
 {"func":"DrawSingle","param1":0,"param2":1,"param3":0,"param4":0,"param5":0},
@@ -148,14 +146,10 @@ Content-Type: application/json
 {"func":"CurStsMsg","param1":"\u30d7\u30ec\u30a4\u30e4\u30fc1 = 2 \u30d7\u30ec\u30a4\u30e4\u30fc2 = 2"}]}}
 ## settings are missing
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 "\u30d1\u30e9\u30e1\u30fc\u30bf\u304c\u4e0d\u6b63\u3067\u3059\u3002"
 ## settings are not a list
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"DrawSingle","param1":0,"param2":0,"param3":0,"param4":0,"param5":0},
 {"func":"DrawSingle","param1":0,"param2":1,"param3":0,"param4":0,"param5":0},
@@ -289,8 +283,6 @@ Content-Type: application/json
 {"func":"CurStsMsg","param1":"\u30d7\u30ec\u30a4\u30e4\u30fc1 = 2 \u30d7\u30ec\u30a4\u30e4\u30fc2 = 2"}]}}
 ## two players on 6x6 with assist
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"DrawSingle","param1":0,"param2":0,"param3":0,"param4":0,"param5":0},
 {"func":"DrawSingle","param1":0,"param2":1,"param3":0,"param4":0,"param5":0},
@@ -368,8 +360,6 @@ Content-Type: application/json
 {"func":"CurStsMsg","param1":"\u30d7\u30ec\u30a4\u30e4\u30fc1 = 2 \u30d7\u30ec\u30a4\u30e4\u30fc2 = 2"}]}}
 ## legal move
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"DrawSingle","param1":0,"param2":0,"param3":0,"param4":0,"param5":"0"},
 {"func":"DrawSingle","param1":0,"param2":1,"param3":0,"param4":0,"param5":"0"},
@@ -459,44 +449,30 @@ Content-Type: application/json
 {"func":"Wait","param1":0}]}}
 ## occupied square
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"ViewMsgDlg","param1":"\u30a8\u30e9\u30fc","param2":"\u305d\u306e\u30de\u30b9\u306b\u306f\u7f6e\u3051\u307e\u305b\u3093\u3002"}]}}
 ## outside the board
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"ViewMsgDlg","param1":"\u30a8\u30e9\u30fc","param2":"\u305d\u306e\u30de\u30b9\u306b\u306f\u7f6e\u3051\u307e\u305b\u3093\u3002"}]}}
 ## no x
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 "\u30d1\u30e9\u30e1\u30fc\u30bf\u304c\u4e0d\u6b63\u3067\u3059\u3002"
 ## no y
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 "\u30d1\u30e9\u30e1\u30fc\u30bf\u304c\u4e0d\u6b63\u3067\u3059\u3002"
 ## negative y
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 "\u30d1\u30e9\u30e1\u30fc\u30bf\u304c\u4e0d\u6b63\u3067\u3059\u3002"
 ## y is a list
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 "\u30d1\u30e9\u30e1\u30fc\u30bf\u304c\u4e0d\u6b63\u3067\u3059\u3002"
 ## the game goes on after bad requests
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"DrawSingle","param1":0,"param2":0,"param3":0,"param4":0,"param5":"0"},
 {"func":"DrawSingle","param1":0,"param2":1,"param3":0,"param4":0,"param5":"0"},
@@ -586,8 +562,6 @@ Content-Type: application/json
 {"func":"Wait","param1":0}]}}
 ## reset
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: null
-Access-Control-Allow-Credentials: true
 Content-Type: application/json
 {"auth":"[SUCCESS]","callbacks":{"funcs":[{"func":"DrawSingle","param1":0,"param2":0,"param3":0,"param4":0,"param5":0},
 {"func":"DrawSingle","param1":0,"param2":1,"param3":0,"param4":0,"param5":0},

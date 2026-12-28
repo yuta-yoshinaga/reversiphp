@@ -284,8 +284,6 @@ class TestReversiWebController
 	private function jsonHeaders()
 	{
 		return array(
-			'Access-Control-Allow-Origin' => 'null',
-			'Access-Control-Allow-Credentials' => 'true',
 			'Content-Type' => 'application/json'
 		);
 	}
