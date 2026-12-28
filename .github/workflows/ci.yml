@@ -31,7 +31,11 @@ jobs:
         run: |
           set -euo pipefail
           found=0
-          for t in .claude/hooks/*.test.sh; do
+          for t in .claude/hooks/*.test.sh .agents/hooks/*.test.sh; do
+            if [[ $t == .agents/hooks/*.test.sh && ! -e "$t" ]]; then
+              echo "no agent hook tests were found" >&2
+              exit 1
+            fi
             [ -e "$t" ] || continue
             found=$((found + 1))
             bash "$t" | tee -a /tmp/hook-test-out
