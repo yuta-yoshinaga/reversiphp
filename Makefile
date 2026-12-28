@@ -12,7 +12,7 @@ lint:
 	bash .claude/scripts/lint.sh
 
 hooks-test:
-	@for t in .claude/hooks/*.test.sh; do bash "$$t" || exit $$?; done
+	@for t in .claude/hooks/*.test.sh .agents/hooks/*.test.sh; do bash "$$t" || exit $$?; done
 
 check: lint test hooks-test
 

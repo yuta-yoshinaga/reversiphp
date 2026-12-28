@@ -39,7 +39,7 @@ done
 for name in "${source_dirs[@]}"; do [[ -d "$source_root/$name" ]] || { echo "missing source $name" >&2; exit 1; }; done
 [[ -f "$source_root/index.html" ]] || { echo "missing source index.html" >&2; exit 1; }
 [[ -f "$source_root/manifest.json" ]] || { echo "missing source manifest.json" >&2; exit 1; }
-python3 - "$source_root/index.html" "$temp/index.html" <<'PY'
+python3 -I - "$source_root/index.html" "$temp/index.html" <<'PY'
 import pathlib, sys
 source = pathlib.Path(sys.argv[1]).read_bytes()
 replacements = (

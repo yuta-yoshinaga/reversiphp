@@ -41,7 +41,7 @@ cp "$tmp/body" "$tmp/index.html"
 status "$base/manifest.json" >/dev/null
 cp "$tmp/body" "$tmp/manifest.json"
 : >"$tmp/page-assets"
-python3 - "$tmp/index.html" "$tmp/manifest.json" "$tmp/page-assets" <<'PY_ASSETS'
+python3 -I - "$tmp/index.html" "$tmp/manifest.json" "$tmp/page-assets" <<'PY_ASSETS'
 from html.parser import HTMLParser
 import pathlib, sys, json
 class Assets(HTMLParser):
@@ -85,8 +85,8 @@ case "$(header Cache-Control)" in *no-store*) ok 'replies are never stored' ;; *
 
 # The second request must see the game that the first one stored in the session.
 # Count the stones drawn, once per square.
-draws() { python3 -c 'import json,sys; print(len({(str(f["param1"]), str(f["param2"])) for f in json.load(open(sys.argv[1]))["callbacks"].get("funcs", []) if f["func"]=="DrawSingle" and f["param3"]}))' "$tmp/body" 2>/dev/null || echo error; }
-size() { python3 -c 'import json,sys; print(len({(str(f["param1"]), str(f["param2"])) for f in json.load(open(sys.argv[1]))["callbacks"].get("funcs", []) if f["func"]=="DrawSingle"}))' "$tmp/body" 2>/dev/null || echo error; }
+draws() { python3 -I -c 'import json,sys; print(len({(str(f["param1"]), str(f["param2"])) for f in json.load(open(sys.argv[1]))["callbacks"].get("funcs", []) if f["func"]=="DrawSingle" and f["param3"]}))' "$tmp/body" 2>/dev/null || echo error; }
+size() { python3 -I -c 'import json,sys; print(len({(str(f["param1"]), str(f["param2"])) for f in json.load(open(sys.argv[1]))["callbacks"].get("funcs", []) if f["func"]=="DrawSingle"}))' "$tmp/body" 2>/dev/null || echo error; }
 code=$(status -d func=setSetting -d 'para[mMode]=1' -d 'para[mAssist]=0' -d 'para[mMasuCnt]=6' "$api")
 count=$(draws)
 if [ "$code" = 200 ] && [ "$count" = 4 ] && [ "$(size)" = 36 ]; then ok 'starts a 6x6 game'; else ng "a 6x6 game answered $code with $count stones on $(size) squares"; fi
