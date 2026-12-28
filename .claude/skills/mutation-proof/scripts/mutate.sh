@@ -12,7 +12,7 @@ restore() { cp -- "$backup" "$file"; rm -f -- "$backup" "${backup}".*; }
 trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 - "$file" "$old" "$new" <<'PY'
+python3 -I - "$file" "$old" "$new" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1]); text=p.read_text(); old=sys.argv[2]
