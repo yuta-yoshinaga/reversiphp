@@ -1,4 +1,4 @@
-.PHONY: run test lint hooks-test check minify
+.PHONY: run test lint hooks-test check shared-page
 
 PORT ?= 8080
 
@@ -16,5 +16,5 @@ hooks-test:
 
 check: lint test hooks-test
 
-minify:
-	bash .claude/scripts/minify.sh
+shared-page:
+	bash .claude/scripts/shared-page.sh check

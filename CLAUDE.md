@@ -4,15 +4,15 @@
 
 ReversiPHP is a plain PHP Reversi web application. `composer.json` requires only `ext-mbstring`; it does not pin a PHP version. Framework, PHPUnit, static analysis, formatting, and coverage tooling are not configured.
 
-The browser loads `index.html`; `js/func.js` sends jQuery POST requests to `scripts/Controller/index.php` for `setSetting`, `reset`, and `reversiPlay`. `ReversiWebController` interprets requests and coordinates `ReversiInteractor`, `ReversiJsonPresenter`, and `ReversiSession`; the interactor depends on the model and the output interface, while the JSON presenter implements that interface. `TestLayers` checks these dependency directions and keeps HTTP and session access at the controller boundary. The presenter returns delegate events as JSON `callbacks`: `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, `CurStsMsg`, and `Wait`. `scripts/Model/ReversiPlay.php` manages turns and CPU play; `scripts/Model/Reversi.php` implements board rules; `scripts/Model/ReversiAnz.php` holds the values of `Reversi::AnalysisReversi()`, which only the tests call. Supporting model files are `scripts/Model/ReversiSetting.php`, `scripts/Model/ReversiConst.php`, `scripts/Model/ReversiPoint.php`, and `scripts/Model/ReversiHistory.php`. `ReversiPlay` uses `ReversiSearch` for strong CPU moves with `CPU_SEARCH_BUDGET` work units per move, not time.
+The page files (`index.html`, `manifest.json`, `js/`, `css/`, `images/`, and `fonts/`) are copied from [reversigo](https://github.com/yuta-yoshinaga/reversigo); the pinned version is in `.claude/scripts/shared-page.version`. Do not edit these files here: fix them in reversigo, then import with `bash .claude/scripts/shared-page.sh sync <tag>`. The only local `index.html` differences are the startup line and `og:image` URL. CI’s Shared Page job checks the copy. The page sends jQuery POST requests to `scripts/Controller/index.php` for `setSetting`, `reset`, and `reversiPlay`. `ReversiWebController` interprets requests and coordinates `ReversiInteractor`, `ReversiJsonPresenter`, and `ReversiSession`; the interactor depends on the model and the output interface, while the JSON presenter implements that interface. `TestLayers` checks these dependency directions and keeps HTTP and session access at the controller boundary. The presenter returns delegate events as JSON `callbacks`: `ViewMsgDlg`, `DrawSingle`, `CurColMsg`, `CurStsMsg`, and `Wait`. `scripts/Model/ReversiPlay.php` manages turns and CPU play; `scripts/Model/Reversi.php` implements board rules; `scripts/Model/ReversiAnz.php` holds the values of `Reversi::AnalysisReversi()`, which only the tests call. Supporting model files are `scripts/Model/ReversiSetting.php`, `scripts/Model/ReversiConst.php`, `scripts/Model/ReversiPoint.php`, and `scripts/Model/ReversiHistory.php`. `ReversiPlay` uses `ReversiSearch` for strong CPU moves with `CPU_SEARCH_BUDGET` work units per move, not time.
 
-Settings are stored in browser `localStorage`. `ReversiPlay::__sleep()` defines what is saved in the PHP session; review it when adding properties. `index.html` loads `js/func.min.js` and `js/ReversiSetting.min.js`, so edits to their source files do not reach the page until the minified files are regenerated. After editing JavaScript, regenerate the minified files with `bash .claude/scripts/minify.sh`; CI checks them with `--check`.
+Settings are stored in browser `localStorage` under `appSetting-php`. `ReversiPlay::__sleep()` defines what is saved in the PHP session; review it when adding properties.
 
 ## Commands and tests
 
 ```sh
 bash .claude/scripts/lint.sh
-bash .claude/scripts/minify.sh
+bash .claude/scripts/shared-page.sh check
 bash .claude/scripts/run-tests.sh
 bash .claude/scripts/container-test.sh  # requires Docker
 for t in .claude/hooks/*.test.sh; do bash "$t" || exit $?; done
@@ -26,7 +26,7 @@ Use `.claude/scripts/php.sh` as the PHP entry point. It uses host PHP when prese
 
 Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 9). Do not update the tracked, old `scripts/Test/result.txt`.
 
-Available Make targets are `test`, `lint`, `hooks-test`, `check`, `minify`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. All cases pass on PHP 8.4 and 8.5 with zero diagnostics.
+Available Make targets are `test`, `lint`, `hooks-test`, `check`, `shared-page`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. All cases pass on PHP 8.4 and 8.5 with zero diagnostics.
 
 Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (staged PHP syntax and the test suite) only inspect commands that start with `git commit`.
 

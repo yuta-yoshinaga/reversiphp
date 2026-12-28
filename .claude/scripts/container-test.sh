@@ -32,9 +32,34 @@ if [ "$ready" -ne 1 ]; then docker logs "$cid" >&2; ng 'the page does not answer
 api="$base/scripts/Controller/index.php"
 status() { curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -b "$tmp/jar" -c "$tmp/jar" "$@"; }
 
-for path in / /js/func.min.js /css/bootstrap.min.css /css/theme/Cerulean/bootstrap.min.css; do
+for path in / /manifest.json /js/markup.js /images/preview.png /js/func.js /css/bootstrap.min.css /css/theme/Cerulean/bootstrap.min.css; do
   if [ "$(status "$base$path")" = 200 ]; then ok "serves $path"; else ng "does not serve $path"; fi
 done
+# Check every local src/href referenced by the returned page, plus assets named by its manifest.
+status "$base/" >/dev/null
+cp "$tmp/body" "$tmp/index.html"
+status "$base/manifest.json" >/dev/null
+cp "$tmp/body" "$tmp/manifest.json"
+: >"$tmp/page-assets"
+python3 - "$tmp/index.html" "$tmp/manifest.json" "$tmp/page-assets" <<'PY_ASSETS'
+from html.parser import HTMLParser
+import pathlib, sys, json
+class Assets(HTMLParser):
+    def __init__(self): super().__init__(); self.paths=[]
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key in ("src", "href") and value and not value.startswith(("http:", "https:", "//", "data:", "#")):
+                self.paths.append("/" + value.lstrip("./"))
+a=Assets(); a.feed(pathlib.Path(sys.argv[1]).read_text(errors="replace"))
+if not a.paths: raise SystemExit("index.html contained no local src/href assets")
+for item in json.loads(pathlib.Path(sys.argv[2]).read_text())["icons"]:
+    a.paths.append("/" + item["src"].lstrip("./"))
+pathlib.Path(sys.argv[3]).write_text("\n".join(dict.fromkeys(a.paths)) + "\n")
+PY_ASSETS
+while IFS= read -r path; do
+  if [ "$(status "$base$path")" = 200 ]; then ok "page asset $path"; else ng "page asset $path is unavailable"; fi
+done < "$tmp/page-assets"
+[ -s "$tmp/page-assets" ] || ng 'the page names no assets'
 for path in /README.md /Dockerfile /.git/config /CLAUDE.md /scripts/Test/Test.php /js/ /css/; do
   code=$(status "$base$path")
   case "$code" in 403|404) ok "hides $path" ;; *) ng "$path answered $code" ;; esac
@@ -43,7 +68,7 @@ done
 # Page files keep their names across releases, so browsers must ask before reusing
 # one, and an unchanged file must not be sent again.
 header() { tr -d '\r' <"$tmp/head" | sed -n "s/^$1: //Ip"; }
-for path in / /js/func.min.js /css/style.css /fonts/glyphicons-halflings-regular.woff2; do
+for path in / /js/func.js /css/style.css /fonts/glyphicons-halflings-regular.woff2; do
   for encoding in identity gzip; do
     status -H "Accept-Encoding: $encoding" "$base$path" >/dev/null
     cache=$(header Cache-Control); etag=$(header ETag)
