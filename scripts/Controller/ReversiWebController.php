@@ -100,8 +100,6 @@ class ReversiWebController
 		return array(
 			'status' => 200,
 			'headers' => array(
-				'Access-Control-Allow-Origin' => 'null',
-				'Access-Control-Allow-Credentials' => 'true',
 				'Content-Type' => 'application/json'
 			),
 			'body' => json_encode($result)
