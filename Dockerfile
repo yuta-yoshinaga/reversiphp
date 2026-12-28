@@ -1,6 +1,8 @@
 FROM php:8.5-apache@sha256:482f5e761acf3dae9115046094165205ec33f6492de9d0f1fc714a634f2b2d5e
 
 # The host chooses the port with PORT. Few workers fit the memory of a small instance.
+# Page files keep their names across releases, so browsers must ask before reusing one.
+# Apache adds -gzip to the ETag of a compressed file but does not recognize it when asked.
 RUN set -eux; \
 	sed -ri 's/^Listen 80$/Listen ${PORT}/' /etc/apache2/ports.conf; \
 	sed -ri 's/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/' /etc/apache2/sites-available/000-default.conf; \
@@ -14,7 +16,10 @@ RUN set -eux; \
 		echo 'MaxSpareServers 5'; \
 		echo 'MaxRequestWorkers 20'; \
 		echo '</IfModule>'; \
+		echo 'Header setifempty Cache-Control no-cache'; \
+		echo 'RequestHeader edit* If-None-Match -gzip\" \"'; \
 	} > /etc/apache2/conf-available/reversi.conf; \
+	a2enmod -q headers; \
 	a2enconf reversi; \
 	mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"; \
 	{ \
