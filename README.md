@@ -7,17 +7,18 @@
 
 **[遊んでみる](https://reversiphp.onrender.com/)**（しばらくアクセスがないとサーバーが止まるため、最初の表示に時間がかかることがあります。止まると対局は消えます）
 
-![対局中の画面](docs/images/board.png)
+<img src="docs/images/board.png" alt="対局中の画面" width="480">
 
 ## できること
 
 - CPU との対戦（弱い・普通・強い、先手か後手を選択）と、1 台での二人対戦
 - 6×6 から 16×16 までの盤
 - 置ける場所と、裏返せる石の数の表示（アシストモード）
+- キーボードでの操作。盤の上では矢印キーで動き、Enter で石を置きます
 - ゲームの速さと、終了時のアニメーションの切り替え
 - 石、マス、枠線の色と、17 種類のテーマの変更
 
-設定はブラウザに保存されます。設定を適用したときと、ページを再読み込みしたときは、新しい対局が始まります。
+設定はブラウザに保存されます。色とテーマは対局中でも変えられます。ほかの設定を変えると、新しい対局が始まります（対局中なら、先に確認します）。ページを再読み込みしたときも、新しい対局になります。
 
 ### CPU の強さ
 
@@ -47,7 +48,7 @@ docker build -t reversiphp .
 docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 ```
 
-どちらもリポジトリの直下で実行し、<http://127.0.0.1:8080/> を開いてください。`php -S` は手元で遊ぶための起動方法です。
+どちらもリポジトリの直下で実行し、<http://127.0.0.1:8080/> を開きます。`php -S` は手元で遊ぶための起動方法です。
 
 ## 仕組み
 
@@ -65,6 +66,12 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 
 クラスと関数の説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversiphp/) で読めます。`develop` にマージするたびに更新されます。
 
+## ほかの言語の版
+
+同じリバーシを、ほかの言語でも作っています。
+
+[Go](https://github.com/yuta-yoshinaga/reversigo) ／ [Ruby](https://github.com/yuta-yoshinaga/reversiruby) ／ [Python](https://github.com/yuta-yoshinaga/ReversiPython) ／ [Java](https://github.com/yuta-yoshinaga/reversijava) ／ [Node.js](https://github.com/yuta-yoshinaga/reversinodejs) ／ [ASP.NET Core](https://github.com/yuta-yoshinaga/ReversiAspDotNetCore)
+
 ## 開発
 
 | コマンド | 内容 |
@@ -76,7 +83,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 
 テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
 
-画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。このリポジトリでは編集せず、reversigo で直してから `bash .claude/scripts/shared-page.sh sync <tag>` で取り込みます。版は `.claude/scripts/shared-page.version` に記録され、CI の Shared Page が一致を確認します。新しい版は週 1 回、自動で PR になります。その PR の CI は、PR の画面で実行を承認すると動きます。マージするかは人が決めます。手動で確認するときは GitHub の Actions から実行できます。違いは `index.html` の起動行と `og:image` だけです。設定はブラウザの `localStorage` に `appSetting-php` として保存します。
+画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。修正は reversigo で行います。新しい版は週 1 回自動で Pull Request になり、人がマージします。詳しくは [CLAUDE.md](CLAUDE.md) を見てください。
 
 変更は `develop` 向けの Pull Request で送ってください。
 
@@ -84,10 +91,6 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 |---|---|
 | `develop` | [開発環境](https://reversiphp-dev.onrender.com/) |
 | `master` | [本番環境](https://reversiphp.onrender.com/) |
-
-## 今後
-
-TensorFlow を使って、CPU の AI を更新したいと考えています。
 
 ## ライセンス
 
