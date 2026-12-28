@@ -76,7 +76,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 
 テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
 
-画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。このリポジトリでは編集せず、reversigo で直してから `bash .claude/scripts/shared-page.sh sync <tag>` で取り込みます。版は `.claude/scripts/shared-page.version` に記録され、CI の Shared Page が一致を確認します。違いは `index.html` の起動行と `og:image` だけです。設定はブラウザの `localStorage` に `appSetting-php` として保存します。
+画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。このリポジトリでは編集せず、reversigo で直してから `bash .claude/scripts/shared-page.sh sync <tag>` で取り込みます。版は `.claude/scripts/shared-page.version` に記録され、CI の Shared Page が一致を確認します。新しい版は週 1 回、自動で PR になります。その PR の CI は、PR の画面で実行を承認すると動きます。マージするかは人が決めます。手動で確認するときは GitHub の Actions から実行できます。違いは `index.html` の起動行と `og:image` だけです。設定はブラウザの `localStorage` に `appSetting-php` として保存します。
 
 変更は `develop` 向けの Pull Request で送ってください。
 
