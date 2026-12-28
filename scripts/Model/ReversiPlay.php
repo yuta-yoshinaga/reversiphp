@@ -242,13 +242,10 @@ class ReversiPlay
 				$this->reversiPlayEnd();
 			}
 		}
-		if ($pass == 1) {
-			if ($this->_mSetting->getmMode() == ReversiConst::$DEF_MODE_ONE) {				// CPU対戦
-				if ($this->_mSetting->getmAssist() == ReversiConst::$DEF_ASSIST_ON) {
-					// *** メッセージ送信 *** //
-					$this->execMessage(ReversiConst::$LC_MSG_DRAW_INFO_ALL, NULL);
-				}
-			}
+		// 同じプレイヤーが続けて打つので、置ける場所を描き直す
+		if ($pass == 1 && $this->_mSetting->getmAssist() == ReversiConst::$DEF_ASSIST_ON) {
+			// *** メッセージ送信 *** //
+			$this->execMessage(ReversiConst::$LC_MSG_DRAW_INFO_ALL, NULL);
 		}
 		if ($update == 1) {
 			$waitTime = 0;

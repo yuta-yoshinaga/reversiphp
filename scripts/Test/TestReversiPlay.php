@@ -706,6 +706,34 @@ class TestReversiPlay
 				echo " - [Error] draw expected 128/64 coordinates, single/info and labels; got ". count($draws). ", ". count($coordinates). ", ". (int)$singleOk. ", ". (int)$infoOk. ", ". (int)$updateOk. " FAILUR \n";
 			}
 
+			// *** TEST CASE 39 *** //
+			// 相手のパス後、続けて打つ人の合法手が、アシストありのときだけ描かれることを確認する。
+			$allCnt++;
+			$hints = array();
+			foreach (array(1, 0) as $assist) {
+				$events = array();
+				$play = $this->newPlay($events, 1, 2, 1, $assist, 0, 6);
+				foreach (array("31", "43", "54", "53", "44", "45", "24", "55") as $move) {
+					$events = array();
+					$play->reversiPlay((int)$move[0], (int)$move[1]);
+				}
+				$passed = in_array(array("dlg", "", "プレイヤー1はパスです。"), $events, true) && $play->getmCurColor() === 2;
+				$hints[] = array($passed, $this->hintsOf($events));
+				// 一人対戦では、CPUのパス後に人の合法手を描く。
+				$play = $this->newPlay($events, 0, 0, 1, $assist, 0);
+				$this->setBoardFromDiagram($play->getmReversi(), array(".WB.....", "........", "........", "........", "........", "........", "........", ".WBBBBBB"));
+				$events = array();
+				$play->reversiPlay(0, 0);
+				$hints[] = array(in_array(array("dlg", "", "CPUはパスです。"), $events, true), $this->hintsOf($events));
+			}
+			$expected = array(array(true, array("11", "13", "21")), array(true, array("70")), array(true, array()), array(true, array()));
+			if ($hints === $expected) {
+				echo " - [OK] legal moves after a pass SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] legal moves after a pass expected ". json_encode($expected). "; got ". json_encode($hints). " FAILUR \n";
+			}
+
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
 		}
@@ -763,6 +791,18 @@ class TestReversiPlay
 		$play->setCurColMsg(new Delegate());$play->getCurColMsg()->add(function($text)use(&$events){$events[]=array("col",$text);});
 		$play->setCurStsMsg(new Delegate());$play->getCurStsMsg()->add(function($text)use(&$events){$events[]=array("sts",$text);});
 		$play->setWait(new Delegate());$play->getWait()->add(function($time)use(&$events){$events[]=array("wait",$time);});
+	}
+
+	/// 最後に置ける場所として描かれているマス
+	private function hintsOf($events)
+	{
+		$last = array();
+		foreach ($this->eventsOf($events, "draw") as $event) {
+			$last[$event[1]. $event[2]] = $event[4];
+		}
+		$hints = array_map("strval", array_keys(array_filter($last)));
+		sort($hints);
+		return $hints;
 	}
 
 	private function eventsOf($events, $type)
