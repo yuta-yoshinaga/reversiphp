@@ -13,6 +13,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 require_once("../Model/ReversiSetting.php");
+require_once("../Model/ReversiPlay.php");
 require_once("ReversiInteractor.php");
 require_once("ReversiJsonPresenter.php");
 
@@ -48,7 +49,6 @@ class ReversiWebController
 	////////////////////////////////////////////////////////////////////////////////
 	public function handle($post)
 	{
-		$play = $this->_session->load();
 		if (!array_key_exists('func', $post)) {
 			return $this->error('parameter error!');
 		}
@@ -57,14 +57,24 @@ class ReversiWebController
 			return $this->error('func 指定が不正です。');
 		}
 
-		$presenter = new ReversiJsonPresenter();
-		$interactor = new ReversiInteractor($play, $presenter);
 		if ($func === 'setSetting') {
 			if (!isset($post['para'])) {
 				return $this->json('パラメータが不正です。');
 			}
+			$play = $this->_session->load();
+			if ($play === NULL) {
+				$play = new ReversiPlay();
+			}
+			$presenter = new ReversiJsonPresenter();
+			$interactor = new ReversiInteractor($play, $presenter);
 			$interactor->setSetting(ReversiSetting::fromRequest($post['para']));
 		} else if ($func === 'reset') {
+			$play = $this->_session->load();
+			if ($play === NULL) {
+				return $this->noGame();
+			}
+			$presenter = new ReversiJsonPresenter();
+			$interactor = new ReversiInteractor($play, $presenter);
 			$interactor->reset();
 		} else if ($func === 'reversiPlay') {
 			if (!isset($post['y']) || !isset($post['x'])) {
@@ -78,6 +88,12 @@ class ReversiWebController
 			if (!is_string($x) || preg_match('/\A[0-9]{1,2}\z/', $x) !== 1) {
 				return $this->json('パラメータが不正です。');
 			}
+			$play = $this->_session->load();
+			if ($play === NULL) {
+				return $this->noGame();
+			}
+			$presenter = new ReversiJsonPresenter();
+			$interactor = new ReversiInteractor($play, $presenter);
 			$interactor->reversiPlay((int)$y, (int)$x);
 		} else {
 			return $this->error('func 指定が不正です。');
@@ -85,6 +101,22 @@ class ReversiWebController
 
 		$this->_session->save($play);
 		return $this->json($presenter->result());
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			対局なし応答作成
+	///	@fn				noGame()
+	///	@return			HTTP 応答配列
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.28
+	////////////////////////////////////////////////////////////////////////////////
+	private function noGame()
+	{
+		return array(
+			'status' => 409,
+			'headers' => array('Content-Type' => 'application/json'),
+			'body' => '{"auth":"","callbacks":{}}'
+		);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
