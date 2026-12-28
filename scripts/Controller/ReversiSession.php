@@ -38,14 +38,14 @@ class ReversiSession
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			対局取得
 	///	@fn				load()
-	///	@return			対局
+	///	@return			対局。保存されていない場合や対局でない場合は NULL
 	///	@author			Yuta Yoshinaga
 	///	@date			2026.12.28
 	////////////////////////////////////////////////////////////////////////////////
 	public function load()
 	{
-		if (!isset($_SESSION['ReversiPlay'])) {
-			$_SESSION['ReversiPlay'] = new ReversiPlay();
+		if (!isset($_SESSION['ReversiPlay']) || !($_SESSION['ReversiPlay'] instanceof ReversiPlay)) {
+			return NULL;
 		}
 		return $_SESSION['ReversiPlay'];
 	}
