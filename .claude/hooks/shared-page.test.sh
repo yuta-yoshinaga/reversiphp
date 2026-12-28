@@ -30,7 +30,8 @@ check_missing_file() { write_source; : > "$SOURCE/images/empty.txt"; sync_ok; rm
 check 'detects missing empty file' check_missing_file
 check_missing_dir() { write_source; sync_ok; rm -rf "$ROOT/fonts"; ! invoke check >/dev/null 2>&1; }
 check 'detects missing directory' check_missing_dir
-check_all_diffs() { write_source; sync_ok; printf changed > "$ROOT/js/file name.txt"; printf extra > "$ROOT/fonts/extra.txt"; ! invoke check >"$TMP/out" 2>&1 && grep -q 'file name.txt differ' "$TMP/out" && grep -q 'extra.txt' "$TMP/out"; }
+# Newer diff versions put quotes around names that contain spaces.
+check_all_diffs() { write_source; sync_ok; printf changed > "$ROOT/js/file name.txt"; printf extra > "$ROOT/fonts/extra.txt"; ! invoke check >"$TMP/out" 2>&1 && tr -d "'" <"$TMP/out" >"$TMP/plain" && grep -q 'file name.txt differ' "$TMP/plain" && grep -q 'extra.txt' "$TMP/plain"; }
 check 'reports every difference' check_all_diffs
 check_index_manifest() { write_source; sync_ok; printf altered > "$ROOT/index.html"; ! invoke check >/dev/null 2>&1 || return 1; sync_ok; printf altered > "$ROOT/manifest.json"; ! invoke check >/dev/null 2>&1; }
 check 'detects index and manifest byte changes' check_index_manifest
