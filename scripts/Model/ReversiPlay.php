@@ -442,6 +442,58 @@ class ReversiPlay
 		return -1;
 	}
 
+	/// @brief 棋譜から対局を復元
+	public static function fromMoves(ReversiSetting $setting, $moves, $undone)
+	{
+		if ($undone !== 0 && $undone !== 1) return NULL;
+		$play = new ReversiPlay();
+		$play->_mSetting = $setting;
+		$play->setIntervals();
+		$play->_mReversi->setMasuCnt($setting->getmMasuCnt());
+		$play->_mReversi->reset();
+		$play->_mPassEnaB = 0;
+		$play->_mPassEnaW = 0;
+		$play->_mGameEndSts = 0;
+		$play->_mPlayLock = 0;
+		$color = $play->replay($moves);
+		if ($color == 0 || $play->_mReversi->getGameEndSts() != 0 || $play->_mReversi->getColorEna($color) != 0) return NULL;
+		if ($setting->getmMode() == ReversiConst::$DEF_MODE_ONE && $color != $setting->getmPlayer()) return NULL;
+		$play->_mCurColor = $color;
+		$play->_mUndone = $undone;
+		return $play;
+	}
+
+	/// @brief 棋譜を再生し、次の色を返す。拒否された手は 0 を返す。
+	private function replay($moves)
+	{
+		$this->_mReversi->reset();
+		$this->_mPassEnaB = 0;
+		$this->_mPassEnaW = 0;
+		$color = ReversiConst::$REVERSI_STS_BLACK;
+		foreach ($moves as $move) {
+			if ($this->_mReversi->getColorEna($color) != 0) $color = $color == ReversiConst::$REVERSI_STS_BLACK ? ReversiConst::$REVERSI_STS_WHITE : ReversiConst::$REVERSI_STS_BLACK;
+			if ($this->_mReversi->getColorEna($color) != 0 || $this->_mReversi->setMasuSts($color, $move[0], $move[1]) != 0) return 0;
+			$color = $color == ReversiConst::$REVERSI_STS_BLACK ? ReversiConst::$REVERSI_STS_WHITE : ReversiConst::$REVERSI_STS_BLACK;
+		}
+		if ($this->_mReversi->getColorEna($color) != 0) $color = $color == ReversiConst::$REVERSI_STS_BLACK ? ReversiConst::$REVERSI_STS_WHITE : ReversiConst::$REVERSI_STS_BLACK;
+		return $color;
+	}
+
+	/// @brief 速度設定から描画と CPU の間隔を設定
+	private function setIntervals()
+	{
+		if ($this->_mSetting->getmGameSpd() == ReversiConst::$DEF_GAME_SPD_FAST) {
+			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_FAST_VAL);
+			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_FAST_VAL2);
+		} else if ($this->_mSetting->getmGameSpd() == ReversiConst::$DEF_GAME_SPD_MID) {
+			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_MID_VAL);
+			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_MID_VAL2);
+		} else {
+			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_SLOW_VAL);
+			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_SLOW_VAL2);
+		}
+	}
+
 	/// @brief 一手戻す
 	public function undo()
 	{
@@ -453,16 +505,9 @@ class ReversiPlay
 				$point = $history->getPoint();
 				$moves[] = array($history->getColor(), $point->gety(), $point->getx());
 			}
-			$this->_mReversi->reset();
-			$this->_mPassEnaB = 0;
-			$this->_mPassEnaW = 0;
-			$color = ReversiConst::$REVERSI_STS_BLACK;
-			foreach ($moves as $move) {
-				if ($this->_mReversi->getColorEna($color) != 0) $color = $color == ReversiConst::$REVERSI_STS_BLACK ? ReversiConst::$REVERSI_STS_WHITE : ReversiConst::$REVERSI_STS_BLACK;
-				$this->_mReversi->setMasuSts($move[0], $move[1], $move[2]);
-				$color = $move[0] == ReversiConst::$REVERSI_STS_BLACK ? ReversiConst::$REVERSI_STS_WHITE : ReversiConst::$REVERSI_STS_BLACK;
-			}
-			if ($this->_mReversi->getColorEna($color) != 0) $color = $color == ReversiConst::$REVERSI_STS_BLACK ? ReversiConst::$REVERSI_STS_WHITE : ReversiConst::$REVERSI_STS_BLACK;
+			$replayMoves = array();
+			foreach ($moves as $move) $replayMoves[] = array($move[1], $move[2]);
+			$color = $this->replay($replayMoves);
 			if ($this->_mSetting->getmMode() == ReversiConst::$DEF_MODE_ONE) $color = $this->_mSetting->getmPlayer();
 			$this->_mCurColor = $color;
 			$this->_mUndone = 1;
@@ -793,16 +838,7 @@ class ReversiPlay
 		$this->_mUndone = 0;
 		$this->_mPassEnaB = 0;
 		$this->_mPassEnaW = 0;
-		if ($this->_mSetting->getmGameSpd() == ReversiConst::$DEF_GAME_SPD_FAST) {
-			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_FAST_VAL);				// 描画のインターバル(msec)
-			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_FAST_VAL2);				// CPU対戦時のインターバル(msec)
-		} else if ($this->_mSetting->getmGameSpd() == ReversiConst::$DEF_GAME_SPD_MID) {
-			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_MID_VAL);				// 描画のインターバル(msec)
-			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_MID_VAL2);				// CPU対戦時のインターバル(msec)
-		} else {
-			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_SLOW_VAL);				// 描画のインターバル(msec)
-			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_SLOW_VAL2);				// CPU対戦時のインターバル(msec)
-		}
+		$this->setIntervals();
 
 		$this->_mCurColor = $this->_mSetting->getmPlayer();
 		if ($this->_mSetting->getmMode() == ReversiConst::$DEF_MODE_TWO) $this->_mCurColor = ReversiConst::$REVERSI_STS_BLACK;

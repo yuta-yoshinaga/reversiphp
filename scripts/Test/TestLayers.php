@@ -26,7 +26,8 @@ class TestLayers
 	private const CONTROLLER_REQUIRES = array(
 		'index.php' => array('RequestOrigin.php', 'ReversiSession.php', 'ReversiWebController.php'),
 		'RequestOrigin.php' => array(),
-		'ReversiSession.php' => array('../Model/ReversiPlay.php'),
+		'ReversiSession.php' => array('../Model/ReversiPlay.php', 'GameCookie.php'),
+		'GameCookie.php' => array('../Model/ReversiPlay.php'),
 		'ReversiWebController.php' => array('../Model/ReversiSetting.php', '../Model/ReversiPlay.php', 'ReversiInteractor.php', 'ReversiJsonPresenter.php'),
 		'ReversiJsonPresenter.php' => array('ReversiOutput.php'),
 		'ReversiInteractor.php' => array('../Model/ReversiPlay.php', 'ReversiOutput.php'),
@@ -39,7 +40,8 @@ class TestLayers
 		'ReversiOutput.php' => array('ReversiInteractor', 'ReversiJsonPresenter', 'ReversiSession', 'ReversiWebController'),
 		'ReversiInteractor.php' => array('ReversiJsonPresenter', 'ReversiSession', 'ReversiWebController'),
 		'ReversiJsonPresenter.php' => array('ReversiInteractor', 'ReversiSession', 'ReversiWebController'),
-		'ReversiWebController.php' => array('ReversiSession'),
+		'ReversiWebController.php' => array('ReversiSession', 'GameCookie'),
+		'GameCookie.php' => array('ReversiSession', 'ReversiWebController', 'ReversiInteractor', 'ReversiJsonPresenter', 'ReversiOutput'),
 		'RequestOrigin.php' => array('ReversiSession', 'ReversiWebController', 'ReversiInteractor', 'ReversiJsonPresenter', 'ReversiOutput'),
 	);
 
@@ -115,7 +117,7 @@ class TestLayers
 			if ($file === 'index.php') {
 				$expected = array('$_POST', '$_SERVER', 'echo', 'exit', 'header()', 'http_response_code()');
 			} else if ($file === 'ReversiSession.php') {
-				$expected = array('$_SERVER', '$_SESSION', 'session_get_cookie_params()', 'session_set_cookie_params()', 'session_start()', 'session_write_close()');
+				$expected = array('$_COOKIE', '$_SERVER', '$_SESSION', 'session_get_cookie_params()', 'session_set_cookie_params()', 'session_start()', 'session_write_close()', 'setcookie()');
 			} else {
 				$expected = array();
 			}

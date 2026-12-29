@@ -40,7 +40,7 @@ Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (s
 
 ## Git
 
-The default branch and pull request target are `develop`. Render automatically deploys `develop` to reversiphp-dev and `master` to production reversiphp from the `Dockerfile`, without waiting for CI results. Deployments and 15 minutes without activity can end games because game sessions are ephemeral. When no game exists, reset, redraw and reversiPlay return 409, while resume starts a new game, and the page starts a new game with the same settings. `ReversiSetting::fromRequest()` validates settings. Pushes and merges require explicit user instruction in the current session.
+The default branch and pull request target are `develop`. Render automatically deploys `develop` to reversiphp-dev and `master` to production reversiphp from the `Dockerfile`, without waiting for CI results. Game state is stored in the PHP session. A moves cookie lets the server rebuild the game if the session is gone. When no game exists, reset, redraw and reversiPlay return 409, while resume starts a new game, and the page starts a new game with the same settings. `ReversiSetting::fromRequest()` validates settings. Pushes and merges require explicit user instruction in the current session.
 
 Use Conventional Commits: `<type>[optional scope]: <description>`.
 
