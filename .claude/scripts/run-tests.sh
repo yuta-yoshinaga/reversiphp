@@ -29,7 +29,7 @@ while IFS= read -r line; do
     *End\ *) end_count=$((end_count + 1)); printf 'Malformed End line: %s\n' "$line" >&2; failed=1 ;;
   esac
 done < "$output"
-if [ "$end_count" -ne 9 ]; then printf 'Expected 9 End lines, found %s\n' "$end_count" >&2; failed=1; fi
+if [ "$end_count" -ne 10 ]; then printf 'Expected 10 End lines, found %s\n' "$end_count" >&2; failed=1; fi
 if ! grep -Fq 'execute [Test.php] ' "$output" || ! grep -Fq ' successed!' "$output"; then printf 'Test.php success line is missing\n' >&2; failed=1; fi
 if grep -Ei '(^|[[:space:]])(PHP )?(Warning|Deprecated|Notice|Fatal error|Parse error)(:|[[:space:]])' "$output"; then printf 'PHP diagnostic found\n' >&2; failed=1; fi
 exit "$failed"

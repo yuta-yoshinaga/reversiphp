@@ -24,7 +24,8 @@ class TestLayers
 
 	/// Controller の各ファイルが読み込んでよいファイル。ここに無いファイルは違反になる。
 	private const CONTROLLER_REQUIRES = array(
-		'index.php' => array('ReversiSession.php', 'ReversiWebController.php'),
+		'index.php' => array('RequestOrigin.php', 'ReversiSession.php', 'ReversiWebController.php'),
+		'RequestOrigin.php' => array(),
 		'ReversiSession.php' => array('../Model/ReversiPlay.php'),
 		'ReversiWebController.php' => array('../Model/ReversiSetting.php', '../Model/ReversiPlay.php', 'ReversiInteractor.php', 'ReversiJsonPresenter.php'),
 		'ReversiJsonPresenter.php' => array('ReversiOutput.php'),
@@ -39,6 +40,7 @@ class TestLayers
 		'ReversiInteractor.php' => array('ReversiJsonPresenter', 'ReversiSession', 'ReversiWebController'),
 		'ReversiJsonPresenter.php' => array('ReversiInteractor', 'ReversiSession', 'ReversiWebController'),
 		'ReversiWebController.php' => array('ReversiSession'),
+		'RequestOrigin.php' => array('ReversiSession', 'ReversiWebController', 'ReversiInteractor', 'ReversiJsonPresenter', 'ReversiOutput'),
 	);
 
 	private $_allCnt = 0;
@@ -111,9 +113,9 @@ class TestLayers
 				$this->check("Controller/$file does not know the outer classes", array(), $this->findNames($source, self::FORBIDDEN_NAMES[$file]));
 			}
 			if ($file === 'index.php') {
-				$expected = array('$_POST', 'echo', 'header()', 'http_response_code()');
+				$expected = array('$_POST', '$_SERVER', 'echo', 'exit', 'header()', 'http_response_code()');
 			} else if ($file === 'ReversiSession.php') {
-				$expected = array('$_SESSION', 'session_start()', 'session_write_close()');
+				$expected = array('$_SERVER', '$_SESSION', 'session_get_cookie_params()', 'session_set_cookie_params()', 'session_start()', 'session_write_close()');
 			} else {
 				$expected = array();
 			}
