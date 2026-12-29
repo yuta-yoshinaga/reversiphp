@@ -12,6 +12,12 @@
           },
           {
             "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/php-syntax-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking staged PHP syntax..."
+          },
+          {
+            "type": "command",
             "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/git-restore-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
             "timeout": 15,
             "statusMessage": "Checking for uncommitted changes a restore would discard..."
@@ -39,6 +45,12 @@
             "command": "cmd=$(jq -r '.tool_input.command // \"\"'); if printf '%s' \"$cmd\" | grep -qE '(^|[^[:alnum:]_-])git[[:space:]]+add[[:space:]]+(-A|--all|\\.)([[:space:]/]|$)'; then jq -nc '{hookSpecificOutput:{hookEventName:\"PreToolUse\",permissionDecision:\"deny\",permissionDecisionReason:\"Blocked: 無関係なファイルやビルド生成物を巻き込むため。パス指定で add すること\"}}'; else echo '{}'; fi",
             "timeout": 5,
             "statusMessage": "Guarding against bulk git add..."
+          },
+          {
+            "type": "command",
+            "command": "hook=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/.claude/hooks/bulk-add-guard.sh\"; if [ -f \"$hook\" ]; then bash \"$hook\"; else echo \"{}\"; fi",
+            "timeout": 15,
+            "statusMessage": "Checking for bulk git add..."
           },
           {
             "type": "command",

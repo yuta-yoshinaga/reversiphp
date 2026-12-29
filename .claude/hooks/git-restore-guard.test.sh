@@ -60,6 +60,12 @@ run() {
 
 echo 'git-restore-guard:'
 
+run block 'unquoted substitution in -C' 'git -C $(pwd) restore README.md'
+run block 'backticks in -C' 'git -C `pwd` restore README.md'
+run block 'substitution in heredoc' $'cat <<EOF\n$(git restore README.md)\nEOF'
+run pass 'clean file with substitution in -C' 'git -C $(pwd) restore clean.txt'
+run pass 'quoted heredoc substitution' $'cat <<\'EOF\'\n$(git restore README.md)\nEOF'
+
 # --- not our business ----------------------------------------------------
 run pass 'unrelated command'                'git status'
 run pass 'branch-switching checkout'        'git checkout -b feature/x'
@@ -70,7 +76,7 @@ run block 'checkout -- <dirty file>'        'git checkout -- dirty.txt'
 run block 'checkout -- <dirty nested file>' 'git checkout -- docs/nested.txt'
 run block 'checkout <ref> -- <dirty file>'  'git checkout HEAD -- dirty.txt'
 run block 'restore <dirty file>'            'git restore dirty.txt'
-run block 'restore followed by unrelated command' 'git restore dirty.txt; php -l index.php'
+run block 'restore followed by unrelated command' 'git restore dirty.txt; go test ./...'
 run block 'checkout then status'             'git checkout -- dirty.txt; git status'
 run block 'checkout dirty path without separator' 'git checkout dirty.txt'
 run block 'checkout dot without separator'   'git checkout .'
@@ -81,7 +87,7 @@ run block 'equals-form option with unclosed quote' 'git --git-dir=/tmp/repo rest
 run block 'restore in parentheses'           '(git restore dirty.txt)'
 run block 'restore after cd'                 'cd internal && git restore ../dirty.txt'
 run block 'staged then worktree restore'     'git restore --staged dirty.txt && git restore dirty.txt'
-run block 'restore on second line'           $'php -l index.php\ngit restore dirty.txt'
+run block 'restore on second line'           $'go test ./...\ngit restore dirty.txt'
 run block 'checkout -- . with dirt present' 'git checkout -- .'
 run block 'restore --staged --worktree'     'git restore --staged --worktree dirty.txt'
 run block 'restore combined short flags'     'git restore -SW dirty.txt'
@@ -143,6 +149,49 @@ run pass 'checkout with trailing comment' "git checkout develop # don't stay her
 run pass 'ANSI quoted commit message with escaped quote' "git commit -m \$'don\\'t use git restore'"
 run pass 'checkout pipeline with merged stderr' 'git checkout develop 2>&1 | tail -3'
 run pass 'checkout value flag is not force' 'git checkout -bfix'
+
+# --- commands that start the restore for the shell -------------------------
+run block 'inside bash -c'               "bash -c 'git restore README.md'"
+run block 'inside bash -lc after cd'     "bash -lc 'cd . && git checkout -- README.md'"
+run block 'inside sh -c behind sudo'     "sudo sh -c 'git restore README.md'"
+run block 'bash -c with an option first' "bash -e -c 'git restore README.md'"
+run block 'nested bash -c'               "bash -c \"sh -c 'git restore README.md'\""
+run block 'inside eval'                  "eval 'git restore README.md'"
+run block 'inside eval without quotes'   'eval git restore README.md'
+run block 'quoted command substitution'  'echo "$(git restore README.md)"'
+run block 'sudo with an option'          'sudo -u me git restore README.md'
+run block 'env with an option'           'env -i A=b git restore README.md'
+run block 'nice with an option'          'nice -n 5 git restore README.md'
+run block 'xargs'                        'xargs git checkout -- README.md'
+run block 'find -exec'                   'find . -name README.md -exec git restore README.md \;'
+run block 'after a bash -c that changes directory' "bash -c 'cd sub'; git restore README.md"
+run block 'unparseable text in bash -c'  "bash -c 'git restore \"README.md'"
+run block 'cd behind a prefix'           'time cd sub && git restore ../README.md'
+run pass  'clean file inside bash -c'    "bash -c 'git restore clean.txt'"
+run pass  'unstage inside bash -c'       "bash -c 'git restore --staged README.md'"
+run pass  'harmless bash -c'             "bash -c 'git status && git diff README.md'"
+run pass  'script with a -c option'      'bash build.sh -c README.md'
+run pass  'message about bash -c'        "git commit -m \"docs: bash -c 'git restore README.md'\""
+run pass  'find that only names the file' 'find . -name README.md'
+run pass  'sudo without git'             'sudo -u me ls README.md'
+run block 'second -exec of find'          'find . -exec echo {} \; -exec git restore README.md \;'
+run block 'find -execdir with a plus'     'find . -execdir git restore README.md +'
+run block 'xargs with options'            'xargs -n 1 -I{} git checkout -- README.md'
+run block 'xargs after a pipe'            'echo x | xargs -r git restore README.md'
+run block 'bash -c inside find'           "find . -exec sh -c 'git restore README.md' \;"
+run pass  'find that prints a restore'    'find . -exec echo git restore README.md \;'
+run pass  'xargs without git'             'ls | xargs rm -f README.md'
+
+# A redirection may follow any word without a space.
+for command in 'git restore README.md' 'git checkout -- README.md' 'git -C . checkout HEAD README.md' 'sudo -u me git restore README.md'; do
+  read -ra words <<< "$command"
+  for ((at = 0; at < ${#words[@]}; at++)); do
+    for redirection in '>/dev/null' '>>log' '<README.md' '&>/dev/null' '>log 2>&1'; do
+      shape=("${words[@]}"); shape[at]+=$redirection
+      run block 'redirect without a space' "${shape[*]}"
+    done
+  done
+done
 
 # Shapes that a review of the shared lexer found.
 run block 'redirect attached to the path'    'git restore README.md>/dev/null'
@@ -258,6 +307,15 @@ run pass 'checkout a commit in another repo' "git -C '$OTHER' checkout HEAD"
 git -C "$OTHER" update-ref refs/remotes/origin/feature HEAD
 run pass 'switch to a remote branch in another repo' "git -C '$OTHER' checkout feature"
 run pass 'unstage in another repo' "git -C '$OTHER' restore --staged f.txt"
+# A branch that so far exists only on the remote is switched to, not restored.
+git -C "$OTHER" update-ref refs/remotes/origin/topic HEAD
+git -C "$OTHER" update-ref refs/remotes/origin/f.txt HEAD
+run pass 'switch to a remote branch in another repo' "git -C '$OTHER' checkout topic"
+run pass 'switch to a remote branch after cd' "cd '$OTHER' && git checkout -q topic"
+run block 'file with the name of a remote branch' "git -C '$OTHER' checkout f.txt"
+run block 'glob that also matches remote branches' "git -C '$OTHER' checkout '*'"
+run block 'remote branch name after the separator' "git -C '$OTHER' checkout -- topic"
+run block 'remote branch name followed by a path' "git -C '$OTHER' checkout topic f.txt"
 if [ -e "$TMP/fsmonitor-mark" ] || [ -e "$TMP/clean-mark" ]; then
   echo '  FAIL  another-repo guard ran configured Git programs'
   fail=1
