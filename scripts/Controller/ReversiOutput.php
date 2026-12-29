@@ -73,6 +73,12 @@ interface ReversiOutput
 	///	@date			2026.12.28
 	////////////////////////////////////////////////////////////////////////////////
 	public function wait($time);
+
+	/// @brief 最後の着手を通知
+	public function lastMove($y, $x);
+
+	/// @brief 対局結果を通知
+	public function gameResult($winner, $player, $level);
 }
 
 ?>

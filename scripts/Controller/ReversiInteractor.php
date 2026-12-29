@@ -66,6 +66,18 @@ class ReversiInteractor
 			$output->wait($time);
 		});
 		$reversiPlay->setWait($wait);
+
+		$lastMove = new Delegate();
+		$lastMove->add(function($y, $x) use ($output) {
+			$output->lastMove($y, $x);
+		});
+		$reversiPlay->setLastMove($lastMove);
+
+		$gameResult = new Delegate();
+		$gameResult->add(function($winner, $player, $level) use ($output) {
+			$output->gameResult($winner, $player, $level);
+		});
+		$reversiPlay->setGameResult($gameResult);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -106,6 +118,19 @@ class ReversiInteractor
 	public function reversiPlay($y, $x)
 	{
 		$this->_reversiPlay->reversiPlay($y, $x);
+	}
+
+	/// @brief 設定が同じ場合は対局を続ける
+	public function resume(ReversiSetting $setting)
+	{
+		if ($this->_reversiPlay->canContinue($setting)) $this->_reversiPlay->redraw();
+		else $this->setSetting($setting);
+	}
+
+	/// @brief 対局画面を再描画
+	public function redraw()
+	{
+		$this->_reversiPlay->redraw();
 	}
 }
 

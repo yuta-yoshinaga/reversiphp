@@ -68,6 +68,22 @@ class ReversiWebController
 			$presenter = new ReversiJsonPresenter();
 			$interactor = new ReversiInteractor($play, $presenter);
 			$interactor->setSetting(ReversiSetting::fromRequest($post['para']));
+		} else if ($func === 'resume') {
+			if (!isset($post['para'])) return $this->json('パラメータが不正です。');
+			$play = $this->_session->load();
+			$hasGame = $play !== NULL;
+			$setting = ReversiSetting::fromRequest($post['para']);
+			if (!$hasGame) $play = new ReversiPlay();
+			$presenter = new ReversiJsonPresenter();
+			$interactor = new ReversiInteractor($play, $presenter);
+			if (!$hasGame) $interactor->setSetting($setting);
+			else $interactor->resume($setting);
+		} else if ($func === 'redraw') {
+			$play = $this->_session->load();
+			if ($play === NULL) return $this->noGame();
+			$presenter = new ReversiJsonPresenter();
+			$interactor = new ReversiInteractor($play, $presenter);
+			$interactor->redraw();
 		} else if ($func === 'reset') {
 			$play = $this->_session->load();
 			if ($play === NULL) {

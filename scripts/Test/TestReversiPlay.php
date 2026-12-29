@@ -579,7 +579,7 @@ class TestReversiPlay
 				$this->setBoardFromDiagram($play->getmReversi(), array_merge(array(".WBBBBBB"), array_fill(0, 7, "BBBBBBBB")));
 				$events = array();
 				$play->reversiPlay(0, 0);
-				$expected = "プレイヤー1 = 64 プレイヤー2 = 0". ($mode === 1 ? "プレイヤー1の勝ちです。" : "あなたの勝ちです。");
+				$expected = "プレイヤー1 = 64 プレイヤー2 = 0\n". ($mode === 1 ? "プレイヤー1の勝ちです。" : "あなたの勝ちです。");
 				$endResults[] = in_array(array("dlg", "ゲーム終了", $expected), $events, true) && $play->getmGameEndSts() === 1;
 			}
 			$events = array();
@@ -587,12 +587,12 @@ class TestReversiPlay
 			$this->setBoardFromDiagram($loss->getmReversi(), array("WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "BWWWWWWW"));
 			$loss->setmCurColor(1);
 			$loss->reversiPlayEnd();
-			$endResults[] = in_array(array("dlg", "ゲーム終了", "プレイヤー1 = 1 プレイヤー2 = 63あなたの負けです。"), $events, true);
+			$endResults[] = in_array(array("dlg", "ゲーム終了", "プレイヤー1 = 1 プレイヤー2 = 63\nあなたの負けです。"), $events, true);
 			$events = array();
 			$draw = $this->newPlay($events, 1, 0, 1, 0, 0);
 			$this->setBoardFromDiagram($draw->getmReversi(), array("BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW", "WWWWWWWW"));
 			$draw->reversiPlayEnd();
-			$endResults[] = in_array(array("dlg", "ゲーム終了", "プレイヤー1 = 32 プレイヤー2 = 32引き分けです。"), $events, true);
+			$endResults[] = in_array(array("dlg", "ゲーム終了", "プレイヤー1 = 32 プレイヤー2 = 32\n引き分けです。"), $events, true);
 			if ($endResults === array(true, true, true, true)) {
 				echo " - [OK] reversiPlayEnd() results SUCCESS\n";
 				$curCnt++;
@@ -734,6 +734,92 @@ class TestReversiPlay
 				echo " - [Error] legal moves after a pass expected ". json_encode($expected). "; got ". json_encode($hints). " FAILUR \n";
 			}
 
+
+			// *** TEST CASE 40 *** //
+			// 最後の着手通知と対局結果通知の値・順序を確認する。
+			$allCnt++;
+			$events = array();
+			$blackStart = $this->newPlay($events, 0, 2, 1, 0, 0, 6);
+			$blackStartOk = in_array(array('last', -1, -1), $events, true);
+			$events = array();
+			$whiteStart = $this->newPlay($events, 0, 2, 2, 0, 0, 6);
+			$count = $whiteStart->getmReversi()->getHistoryCnt();
+			$point = $whiteStart->getmReversi()->getHistory($count - 1)->getPoint();
+			$whiteStartOk = in_array(array('last', $point->gety(), $point->getx()), $events, true);
+			$movePlay = $this->newPlay($events, 0, 2, 1, 0, 0, 6);
+			$events = array();
+			$movePlay->reversiPlay(1, 3);
+			$cpuPoint = $movePlay->getmReversi()->getHistory($movePlay->getmReversi()->getHistoryCnt() - 1)->getPoint();
+			$afterDraw = 0;
+			foreach ($events as $index => $event) {
+				if ($event[0] === 'last' && $events[$index - 1][0] === 'draw' && array_slice($events[$index - 1], 1, 2) === array_slice($event, 1)) $afterDraw++;
+			}
+			$moveOk = $movePlay->getmReversi()->getHistoryCnt() === 2 && $afterDraw === 2
+				&& $this->eventsOf($events, 'last') === array(array('last', 1, 3), array('last', $cpuPoint->gety(), $cpuPoint->getx()));
+			// 最後の一手で終局する。アニメーションありでは石を並べ直すので、印は消える。
+			$full = array_merge(array('.WBBBBBB'), array_fill(0, 7, 'BBBBBBBB'));
+			$endOk = true;
+			foreach (array(0 => array('last', 0, 0), 1 => array('last', -1, -1)) as $anim => $expected) {
+				$play = $this->newPlay($events, 1, 0, 1, 0, $anim);
+				$this->setBoardFromDiagram($play->getmReversi(), $full);
+				$events = array();
+				$play->reversiPlay(0, 0);
+				$lasts = $this->eventsOf($events, 'last');
+				$endOk = $endOk && $play->getmGameEndSts() != 0 && $lasts[0] === array('last', 0, 0) && end($lasts) === $expected;
+			}
+			$half = array_merge(array_fill(0, 4, 'BBBBBBBB'), array_fill(0, 4, 'WWWWWWWW'));
+			$black = array_fill(0, 8, 'BBBBBBBB');
+			$results = array();
+			foreach (array(array(0, 2, 1, $black), array(0, 1, 2, $black), array(0, 2, 2, $half), array(1, 2, 2, $black), array(1, 0, 1, $half)) as $config) {
+				$play = $this->newPlay($events, $config[0], $config[1], $config[2], 0, 0);
+				$this->setBoardFromDiagram($play->getmReversi(), $config[3]);
+				$events = array();
+				$play->reversiPlayEnd();
+				foreach ($events as $index => $event) {
+					if ($event[0] === 'result') $results[] = array(array_slice($event, 1), $events[$index + 1]);
+				}
+			}
+			$blackScore = "プレイヤー1 = 64 プレイヤー2 = 0\n";
+			$halfScore = "プレイヤー1 = 32 プレイヤー2 = 32\n引き分けです。";
+			$resultsOk = $results === array(
+				array(array(1, 1, 2), array('dlg', 'ゲーム終了', $blackScore . 'あなたの勝ちです。')),
+				array(array(1, 2, 1), array('dlg', 'ゲーム終了', $blackScore . 'あなたの負けです。')),
+				array(array(0, 2, 2), array('dlg', 'ゲーム終了', $halfScore)),
+				array(array(1, 0, 0), array('dlg', 'ゲーム終了', $blackScore . 'プレイヤー1の勝ちです。')),
+				array(array(0, 0, 0), array('dlg', 'ゲーム終了', $halfScore))
+			);
+			if ($blackStartOk && $whiteStartOk && $moveOk && $endOk && $resultsOk) {
+				echo " - [OK] LastMove and GameResult exact events SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] LastMove/GameResult ". json_encode(array($blackStartOk, $whiteStartOk, $moveOk, $endOk, $results), JSON_UNESCAPED_UNICODE). " FAILUR\n";
+			}
+
+			// *** TEST CASE 41 *** //
+			// 続行条件は指定された七項目だけを比較し、再描画で対局状態を変えない。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 0, 0, 6);
+			$base = $play->getmSetting();
+			$continueOk = $play->canContinue(clone $base);
+			foreach (array('setmMode' => 0, 'setmType' => 1, 'setmPlayer' => 2, 'setmAssist' => 1, 'setmGameSpd' => 2, 'setmEndAnim' => 1, 'setmMasuCnt' => 8) as $setter => $value) {
+				$changed = clone $base;
+				$changed->$setter($value);
+				$continueOk = $continueOk && !$play->canContinue($changed);
+			}
+			$before = serialize($play);
+			$play->redraw();
+			$redrawOk = serialize($play) === $before;
+			$play->setmGameEndSts(1);
+			$continueOk = $continueOk && !$play->canContinue($base);
+			$before = serialize($play);
+			$events = array();
+			$play->redraw();
+			$results = $this->eventsOf($events, 'result');
+			$redrawOk = $redrawOk && serialize($play) === $before && count($results) === 1;
+			if ($continueOk && $redrawOk) { echo " - [OK] canContinue and redraw preserve game SUCCESS\n"; $curCnt++; }
+			else echo " - [Error] continue fields or redraw state/result mismatch FAILUR\n";
+
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
 		}
@@ -791,6 +877,8 @@ class TestReversiPlay
 		$play->setCurColMsg(new Delegate());$play->getCurColMsg()->add(function($text)use(&$events){$events[]=array("col",$text);});
 		$play->setCurStsMsg(new Delegate());$play->getCurStsMsg()->add(function($text)use(&$events){$events[]=array("sts",$text);});
 		$play->setWait(new Delegate());$play->getWait()->add(function($time)use(&$events){$events[]=array("wait",$time);});
+		$play->setLastMove(new Delegate());$play->getLastMove()->add(function($y,$x)use(&$events){$events[]=array("last",$y,$x);});
+		$play->setGameResult(new Delegate());$play->getGameResult()->add(function($winner,$player,$level)use(&$events){$events[]=array("result",$winner,$player,$level);});
 	}
 
 	/// 最後に置ける場所として描かれているマス

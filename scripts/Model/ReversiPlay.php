@@ -43,6 +43,8 @@ class ReversiPlay
 	private $_curColMsg;									//!< 現在の色メッセージコールバック
 	private $_curStsMsg;									//!< 現在のステータスメッセージコールバック
 	private $_wait;											//!< ウェイトコールバック
+	private $_lastMove;										//!< 最後の着手コールバック
+	private $_gameResult;									//!< 対局結果コールバック
 	// #endregion
 
 	// #region プロパティ
@@ -87,6 +89,10 @@ class ReversiPlay
 
 	public function getWait(){ return $this->_wait; }
 	public function setWait($_wait){ $this->_wait = $_wait; }
+	public function getLastMove(){ return $this->_lastMove; }
+	public function setLastMove($_lastMove){ $this->_lastMove = $_lastMove; }
+	public function getGameResult(){ return $this->_gameResult; }
+	public function setGameResult($_gameResult){ $this->_gameResult = $_gameResult; }
 	// #endregion
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -124,6 +130,10 @@ class ReversiPlay
 		$this->_wait			= new Delegate();
 		$callback5				= function($time){};
 		$this->_wait->add($callback5);
+		$this->_lastMove = new Delegate();
+		$this->_lastMove->add(function($y, $x){});
+		$this->_gameResult = new Delegate();
+		$this->_gameResult->add(function($winner, $player, $level){});
 
 		$this->_mReversi		= new Reversi(ReversiConst::$DEF_MASU_CNT_MAX_VAL, ReversiConst::$DEF_MASU_CNT_MAX_VAL);
 		$this->_mSetting		= new ReversiSetting();
@@ -195,7 +205,8 @@ class ReversiPlay
 					// *** メッセージ送信 *** //
 					$this->execMessage(ReversiConst::$LC_MSG_ERASE_INFO_ALL, NULL);
 				}
-				$this->sendDrawMsg($y, $x);													// 描画
+				$this->sendDrawMsg($y, $x);									// 描画
+				$this->sendLastMove();
 				$this->drawUpdate(ReversiConst::$DEF_ASSIST_OFF);							// その他コマ描画
 				if ($this->_mReversi->getGameEndSts() == 0) {
 					if ($tmpCol == ReversiConst::$REVERSI_STS_BLACK) $tmpCol = ReversiConst::$REVERSI_STS_WHITE;
@@ -309,31 +320,7 @@ class ReversiPlay
 			$waitTime = $this->gameEndAnimExec();					// 終了アニメ実行
 			$this->_mPlayLock = 1;
 			$this->WaitLocal($waitTime);
-			// *** ゲーム終了メッセージ *** //
-			$tmpMsg1 = "";
-			$tmpMsg2 = "";
-			$msgStr = "";
-			$blk = 0;
-			$whi = 0;
-			$blk = $this->_mReversi->getBetCnt(ReversiConst::$REVERSI_STS_BLACK);
-			$whi = $this->_mReversi->getBetCnt(ReversiConst::$REVERSI_STS_WHITE);
-			$tmpMsg1 = "プレイヤー1 = " . $blk . " プレイヤー2 = " . $whi;
-			if ($this->_mSetting->getmMode() == ReversiConst::$DEF_MODE_ONE) {
-				if ($whi == $blk) $tmpMsg2 = "引き分けです。";
-				else if ($whi < $blk) {
-					if ($this->_mCurColor == ReversiConst::$REVERSI_STS_BLACK) $tmpMsg2 = "あなたの勝ちです。";
-					else $tmpMsg2 = "あなたの負けです。";
-				} else {
-					if ($this->_mCurColor == ReversiConst::$REVERSI_STS_WHITE) $tmpMsg2 = "あなたの勝ちです。";
-					else $tmpMsg2 = "あなたの負けです。";
-				}
-			} else {
-				if ($whi == $blk) $tmpMsg2 = "引き分けです。";
-				else if ($whi < $blk) $tmpMsg2 = "プレイヤー1の勝ちです。";
-				else $tmpMsg2 = "プレイヤー2の勝ちです。";
-			}
-			$msgStr = $tmpMsg1 . $tmpMsg2;
-			$this->ViewMsgDlgLocal("ゲーム終了", $msgStr);
+			$this->sendResult();
 
 			if ($this->_mSetting->getmEndAnim() == ReversiConst::$DEF_END_ANIM_ON) {
 				// *** メッセージ送信 *** //
@@ -345,13 +332,89 @@ class ReversiPlay
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			リバーシプレイパス
+	///	@brief			最後の着手を通知
+	///	@fn				sendLastMove()
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function sendLastMove()
+	{
+		$y = -1;
+		$x = -1;
+		$count = $this->_mReversi->getHistoryCnt();
+		if ($count > 0 && !($this->_mGameEndSts != 0 && $this->_mSetting->getmEndAnim() == ReversiConst::$DEF_END_ANIM_ON)) {
+			$point = $this->_mReversi->getHistory($count - 1)->getPoint();
+			$y = $point->gety();
+			$x = $point->getx();
+		}
+		if ($this->_lastMove != NULL) {
+			$callback = $this->_lastMove;
+			$callback($y, $x);
+		}
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				対局結果を通知
+	///	@fn				sendResult()
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function sendResult()
+	{
+		$black = $this->_mReversi->getBetCnt(ReversiConst::$REVERSI_STS_BLACK);
+		$white = $this->_mReversi->getBetCnt(ReversiConst::$REVERSI_STS_WHITE);
+		$winner = $black == $white ? ReversiConst::$REVERSI_STS_NONE : ($black > $white ? ReversiConst::$REVERSI_STS_BLACK : ReversiConst::$REVERSI_STS_WHITE);
+		$player = $this->_mSetting->getmMode() == ReversiConst::$DEF_MODE_ONE ? $this->_mSetting->getmPlayer() : 0;
+		if ($winner == ReversiConst::$REVERSI_STS_NONE) $text = "引き分けです。";
+		else if ($player == 0) $text = "プレイヤー" . $winner . "の勝ちです。";
+		else $text = $winner == $player ? "あなたの勝ちです。" : "あなたの負けです。";
+		$level = $player == 0 ? 0 : $this->_mSetting->getmType();
+		if ($this->_gameResult != NULL) {
+			$callback = $this->_gameResult;
+			$callback($winner, $player, $level);
+		}
+		$this->ViewMsgDlgLocal("ゲーム終了", "プレイヤー1 = " . $black . " プレイヤー2 = " . $white . "\n" . $text);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				設定が同じ未終了対局か確認
+	///	@fn				canContinue($setting)
+	///	@param[in]		$setting	対局設定
+	///	@return			続行可能か
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function canContinue(ReversiSetting $setting)
+	{
+		$current = $this->_mSetting;
+		return $this->_mGameEndSts == 0 && $current->getmMode() == $setting->getmMode() && $current->getmType() == $setting->getmType() && $current->getmPlayer() == $setting->getmPlayer() && $current->getmAssist() == $setting->getmAssist() && $current->getmGameSpd() == $setting->getmGameSpd() && $current->getmEndAnim() == $setting->getmEndAnim() && $current->getmMasuCnt() == $setting->getmMasuCnt();
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				対局画面を再描画
+	///	@fn				redraw()
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function redraw()
+	{
+		if ($this->_mGameEndSts == 0) $this->drawUpdateForcibly($this->_mSetting->getmAssist());
+		else {
+			$this->drawUpdateForcibly(ReversiConst::$DEF_ASSIST_OFF);
+			$this->sendResult();
+		}
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				リバーシプレイパス
 	///	@fn				reversiPlayPass($color)
 	///	@param[in]		$color		パス色
 	///	@return			ありません
 	///	@author			Yuta Yoshinaga
-	///	@date			2018.03.02
-	///
+	///	@date				2018.03.02
 	////////////////////////////////////////////////////////////////////////////////
 	public function reversiPlayPass($color)
 	{
@@ -509,6 +572,7 @@ class ReversiPlay
 
 					if ($this->_mReversi->setMasuSts($color, $setY, $setX) == 0) {
 						$this->sendDrawMsg($setY, $setX);							// 描画
+						$this->sendLastMove();
 						$update = 1;
 					}
 				}
@@ -617,6 +681,7 @@ class ReversiPlay
 			// *** メッセージ送信 *** //
 			$this->execMessage(ReversiConst::$LC_MSG_ERASE_INFO_ALL, NULL);
 		}
+		$this->sendLastMove();
 		// *** メッセージ送信 *** //
 		$this->execMessage(ReversiConst::$LC_MSG_CUR_COL, NULL);
 		// *** メッセージ送信 *** //
@@ -702,6 +767,7 @@ class ReversiPlay
 			}
 			// *** メッセージ送信 *** //
 			$this->execMessage(ReversiConst::$LC_MSG_ERASE_ALL, NULL);
+			$this->sendLastMove();
 
 			// *** マス描画 *** //
 			$bCnt2 = 0;
