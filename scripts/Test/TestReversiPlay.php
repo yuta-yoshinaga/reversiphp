@@ -455,6 +455,43 @@ class TestReversiPlay
 				echo " - [Error] budgets ". json_encode($budgets). ", moves ". json_encode($play->cpuMoves). " FAILUR \n";
 			}
 
+			// やや強い CPU は盤面サイズで予算を制限し、後の応答では手数予算も適用する。
+			$levelBudgetMethod = new ReflectionMethod("ReversiPlay", "levelBudget");
+			$levelBudgets = array();
+			foreach (array(6, 8, 16) as $size) $levelBudgets[] = $levelBudgetMethod->invoke(new ReversiPlay(), 0, $size);
+			$shrunkLevelBudget = $levelBudgetMethod->invoke(new ReversiPlay(), 4, 8);
+			$allCnt++;
+			if ($levelBudgets === array(3600, 6400, 25600) && $shrunkLevelBudget === 6250 && $budgets[0] === 100000) {
+				echo " - [OK] fair CPU budget caps by board size and move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] fair budgets ". json_encode(array($levelBudgets, $shrunkLevelBudget)). " FAILUR \n";
+			}
+
+			// 読む量で最善手が分かれる局面。やや強い CPU は 0,5 を、深く読む強い CPU は 4,3 を選ぶ。
+			$allCnt++;
+			$chosen = array();
+			foreach (array(3, 2) as $type) {
+				$events = array();
+				$play = $this->newPlay($events, 1, $type, 1, 0, 0, 6);
+				$board = $play->getmReversi();
+				$color = 1;
+				foreach (explode(" ", "13 12 11 02 31 24 01 42 03 40 35 14 21 34") as $move) {
+					if ($board->getColorEna($color) != 0) $color = 3 - $color;
+					$board->setMasuSts($color, (int)$move[0], (int)$move[1]);
+					$color = 3 - $color;
+				}
+				$play->reversiPlayCpu(1, 1);
+				$point = $board->getHistory(14)->getPoint();
+				$chosen[] = array($board->getHistoryCnt(), $point->gety(), $point->getx());
+			}
+			if ($chosen === array(array(15, 0, 5), array(15, 4, 3))) {
+				echo " - [OK] fair CPU looks less far ahead than the strong CPU SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] fair and strong CPU chose ". json_encode($chosen). " FAILUR \n";
+			}
+
 			// 普通のCPUの手は、強いCPUに探索を入れる前 (82beb43) と 1 手も変わらない。
 			$allCnt++;
 			$record = "";

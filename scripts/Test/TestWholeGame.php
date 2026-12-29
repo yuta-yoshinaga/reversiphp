@@ -40,7 +40,7 @@ class TestWholeGame
 		echo "[TestWholeGame] Start\n";
 		$groups = array();
 		foreach (array(6, 8) as $size) {
-			foreach (array(array(1, 2, 2), array(0, 0, 1), array(0, 1, 1), array(0, 2, 1), array(0, 0, 2), array(0, 1, 2), array(0, 2, 2)) as $cfg) {
+			foreach (array(array(1, 2, 2), array(0, 0, 1), array(0, 1, 1), array(0, 2, 1), array(0, 3, 1), array(0, 0, 2), array(0, 1, 2), array(0, 2, 2), array(0, 3, 2)) as $cfg) {
 				list($mode, $type, $player) = $cfg;
 				$key = $mode . '/' . $type . '/' . $player;
 				if (!isset($groups[$key])) $groups[$key] = array('games' => 0, 'moves' => 0, 'ok' => true, 'difference' => '');
