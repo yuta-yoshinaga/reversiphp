@@ -68,7 +68,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 | `scripts/Model/ReversiPlay.php` | 対局の進行と CPU |
 | `scripts/Model/ReversiSearch.php` | 「やや強い」「強い」CPU の先読み |
 | `scripts/Model/Reversi.php` | 盤とルール |
-| `scripts/Test/` | テスト |
+| `scripts/Test/` | テスト（PHPUnit） |
 
 クラスと関数の説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversiphp/) で読めます。`develop` にマージするたびに更新されます。
 
@@ -89,6 +89,8 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 | `bash .claude/scripts/container-test.sh` | コンテナの動作確認（Docker が必要） |
 
 最初に一度 `bash .claude/scripts/composer.sh install` を実行してください。PHP と Composer がない環境では、先に `docker pull composer:2` が必要です。テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
+
+1 ファイルだけなら `bash .claude/scripts/run-tests.sh ReversiPlayTest.php`、名前で選ぶなら `--filter` を付けます。新しいテストは `scripts/Test/XxxTest.php` に置けば自動で見つかります。
 
 画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。修正は reversigo で行います。新しい版は週 1 回自動で Pull Request になり、人がマージします。詳しくは [CLAUDE.md](CLAUDE.md) を見てください。
 
