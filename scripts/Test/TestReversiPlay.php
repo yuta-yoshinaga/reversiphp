@@ -492,7 +492,7 @@ class TestReversiPlay
 				echo " - [Error] fair and strong CPU chose ". json_encode($chosen). " FAILUR \n";
 			}
 
-			// 普通のCPUの手は、強いCPUに探索を入れる前 (82beb43) と 1 手も変わらない。
+			// 普通のCPUの手は、記録した10局と1手も変わらない。82beb43 からの違いは、角の隣の判断を直した2局だけ (#79)。
 			$allCnt++;
 			$record = "";
 			for ($seed = 0; $seed < 10; $seed++) {
@@ -514,7 +514,7 @@ class TestReversiPlay
 					$record .= $history->getColor(). $history->getPoint()->gety(). ",". $history->getPoint()->getx(). ";";
 				}
 			}
-			if (md5($record) === "52ce5aa92877d861fcfe74b992daeeac") {
+			if (md5($record) === "66a2810deca7d287f7c921f4fb15bb87") {
 				echo " - [OK] normal CPU plays as before SUCCESS\n";
 				$curCnt++;
 			} else {
@@ -839,10 +839,15 @@ class TestReversiPlay
 			$play = $this->newPlay($events, 1, 0, 1, 0, 0, 6);
 			$base = $play->getmSetting();
 			$continueOk = $play->canContinue(clone $base);
-			foreach (array('setmMode' => 0, 'setmType' => 1, 'setmPlayer' => 2, 'setmAssist' => 1, 'setmGameSpd' => 2, 'setmEndAnim' => 1, 'setmMasuCnt' => 8) as $setter => $value) {
+			foreach (array('setmMode' => 0, 'setmType' => 1, 'setmPlayer' => 2, 'setmMasuCnt' => 8) as $setter => $value) {
 				$changed = clone $base;
 				$changed->$setter($value);
 				$continueOk = $continueOk && !$play->canContinue($changed);
+			}
+			foreach (array('setmAssist' => 1, 'setmGameSpd' => 2, 'setmEndAnim' => 1) as $setter => $value) {
+				$changed = clone $base;
+				$changed->$setter($value);
+				$continueOk = $continueOk && $play->canContinue($changed);
 			}
 			$before = serialize($play);
 			$play->redraw();
@@ -856,6 +861,31 @@ class TestReversiPlay
 			$redrawOk = $redrawOk && serialize($play) === $before && count($results) === 1;
 			if ($continueOk && $redrawOk) { echo " - [OK] canContinue and redraw preserve game SUCCESS\n"; $curCnt++; }
 			else echo " - [Error] continue fields or redraw state/result mismatch FAILUR\n";
+
+			// 終了アニメーションの描画間隔は速度と盤面サイズから算出する。
+			$allCnt++;
+			$intervalOk = true;
+			foreach (array(array(0, 6, 27), array(0, 8, 15), array(0, 16, 3), array(1, 6, 83), array(1, 8, 46), array(1, 16, 11), array(2, 6, 166), array(2, 8, 93), array(2, 16, 23)) as $case) {
+				$speed = $case[0];
+				$size = $case[1];
+				$expectedInterval = $case[2];
+				$events = array();
+				$play = $this->newPlay($events, 1, 0, 1, 0, 1, $size);
+				$setting = $play->getmSetting();
+				$setting->setmGameSpd($speed);
+				$setting->setmEndDrawInterVal(10000);
+				$play->continueWith($setting);
+				$setting->setmEndInterVal(77);
+				for ($y = 0; $y < $size; $y++) for ($x = 0; $x < $size; $x++) $play->getmReversi()->setMasuStsForcibly(1, $y, $x);
+				$events = array();
+				$play->gameEndAnimExec();
+				$total = 0;
+				foreach ($events as $event) if ($event[0] === 'wait') $total += $event[1];
+				$limit = $speed === 0 ? 1000 : ($speed === 1 ? 3000 : 6000);
+				$intervalOk = $intervalOk && $total - 77 > 0 && $total - 77 <= $limit && $setting->getmEndDrawInterVal() === $expectedInterval;
+			}
+			if ($intervalOk) { echo " - [OK] game end animation intervals scale by speed and board size SUCCESS\n"; $curCnt++; }
+			else echo " - [Error] game end animation interval exceeded its speed limit FAILUR\n";
 
 			// *** TEST CASE 42 *** //
 			// 待ったは、直前に打つ前の盤、手番、置けるマスへ一手ずつ戻す。CPU の応手とパスも一緒に戻る。

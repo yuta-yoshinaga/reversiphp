@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversiphp)](https://github.com/yuta-yoshinaga/reversiphp/releases/latest)
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、PHP で書いたサーバーが行います。
 
@@ -22,7 +23,7 @@
 - CPU 戦の勝敗を強さごとにブラウザへ記録します（「記録」ボタン）。待ったを使った対局は記録しません
 - 石、マス、枠線の色と、17 種類のテーマの変更
 
-設定はブラウザに保存されます。色とテーマは対局中でも変えられます。ほかの設定を変えると、新しい対局が始まります（対局中なら、先に確認します）。対局はブラウザに保存されるため、ページを再読み込みしても、サーバーの再起動後も続けられます。
+設定はブラウザに保存されます。色・テーマ・アシスト・速さ・終了アニメーションは、対局を続けたまま変えられます。相手・強さ・手番・盤の大きさを変えると、新しい対局が始まります（対局中なら、先に確認します）。対局はブラウザに保存されるため、ページを再読み込みしても、サーバーの再起動後も続けられます。
 
 ### CPU の強さ
 
@@ -96,6 +97,8 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 |---|---|
 | `develop` | [開発環境](https://reversiphp-dev.onrender.com/) |
 | `master` | [本番環境](https://reversiphp.onrender.com/) |
+
+`master` に反映すると、タグと [Release](https://github.com/yuta-yoshinaga/reversiphp/releases) が自動で作られます。
 
 ## ライセンス
 

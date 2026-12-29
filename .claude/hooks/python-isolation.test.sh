@@ -5,7 +5,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-required=(commit-sanity.sh git-restore-guard.sh proc-kill-guard.sh unquoted-heredoc-backtick-guard.sh worktree-branch-guard.sh)
+required=(commit-sanity.sh bulk-add-guard.sh git-restore-guard.sh proc-kill-guard.sh unquoted-heredoc-backtick-guard.sh worktree-branch-guard.sh)
 hooks=()
 for hook in "$root"/.claude/hooks/*.sh; do
   [[ $hook == *.test.sh ]] && continue

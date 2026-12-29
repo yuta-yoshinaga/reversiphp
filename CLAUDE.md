@@ -16,6 +16,7 @@ bash .claude/scripts/shared-page.sh check
 bash .claude/scripts/run-tests.sh
 bash .claude/scripts/container-test.sh  # requires Docker
 for t in .claude/hooks/*.test.sh .agents/hooks/*.test.sh; do bash "$t" || exit $?; done
+bash scripts/shared-hooks.sh check
 PORT=8080 bash .claude/scripts/serve.sh
 docker pull php:8.5-cli-alpine
 ```
@@ -34,13 +35,16 @@ Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (s
 
 - Keep tests deterministic. `scripts/Model/ReversiPlay.php` uses `rand()` for CPU moves. Arrange board states directly with the confirmed `Reversi::setMasuStsForcibly()` method instead of relying on random play.
 - Preserve the existing tab indentation, `///` comment headers, and each file's current line endings. Check line endings with `git ls-files --eol`; many files use CRLF.
-- `scripts/` contains application code, not helper scripts. Put development helpers under `.claude/scripts/`.
+- `scripts/` contains application code, not helper scripts, except `scripts/shared-hooks.sh` and `scripts/shared-hooks.conf`, whose location is fixed by go_trumpcards. Put other development helpers under `.claude/scripts/`.
+- Files in `.claude/hooks/shared-hooks.manifest` are exact copies from go_trumpcards at the commit in `scripts/shared-hooks.conf`; CI fails when one differs. Fix them in go_trumpcards, then run `bash scripts/shared-hooks.sh sync <SHA>` with a commit of its `develop` branch and read the diff. PHP-specific checks belong in `php-syntax-guard.sh`.
 - API documentation is generated from `Doxygen/Doxyfile.doxy` by `.github/workflows/api-docs.yml` and published on every push to `develop`. It leaves out `scripts/Test`, and a class, member or parameter without a description fails the build, so give every new one a `/// @brief` line. Do not commit generated `_site/`. Published API documentation: https://yuta-yoshinaga.github.io/reversiphp/
 - CodeQL checks JavaScript and GitHub Actions; it does not support PHP.
 
 ## Git
 
-The default branch and pull request target are `develop`. Render automatically deploys `develop` to reversiphp-dev and `master` to production reversiphp from the `Dockerfile`, without waiting for CI results. Deployments of commits that change no served file are avoided with the build filters of both services: `Dockerfile`, `.dockerignore`, `index.html`, `manifest.json`, `js/**`, `css/**`, `images/**`, `fonts/**`, `scripts/Controller/**`, `scripts/Model/**`. When the `Dockerfile` copies a new path, add it on both services with `render services update <service> --build-filter-path <path> ...`, giving the whole list, or in the dashboard (Settings > Build Filters). Game state is stored in the PHP session. A moves cookie lets the server rebuild the game if the session is gone. When no game exists, reset, redraw and reversiPlay return 409, while resume starts a new game, and the page starts a new game with the same settings. `ReversiSetting::fromRequest()` validates settings. Pushes and merges require explicit user instruction in the current session.
+The default branch and pull request target are `develop`. Render automatically deploys `develop` to reversiphp-dev and `master` to production reversiphp from the `Dockerfile`, without waiting for CI results. Deployments of commits that change no served file are avoided with the build filters of both services: `Dockerfile`, `.dockerignore`, `index.html`, `manifest.json`, `js/**`, `css/**`, `images/**`, `fonts/**`, `scripts/Controller/**`, `scripts/Model/**`. Both services use `/` as the health check. When the `Dockerfile` copies a new path, update both services with `render services update <service> --health-check-path / --build-filter-path <path> ...`, passing the full build filter list; the command removes filters not named even when changing another setting, so compare settings before and after. Game state is stored in the PHP session. A moves cookie lets the server rebuild the game if the session is gone. When no game exists, reset, redraw, undo and reversiPlay return 409, and the page starts a new game with the same settings. `resume` continues an unfinished game when mode, type, player and board size match, and applies the other settings to it; otherwise it starts a new game. `ReversiSetting::fromRequest()` validates settings. Pushes and merges require explicit user instruction in the current session.
+
+Renovate (`renovate.json`) opens dependency updates as pull requests against `develop` on Monday from 00:00 to 09:00 Asia/Tokyo, at least seven days after a release, and never merges them itself. Dependabot opens only security fixes. A person merges both. Pull request checks cannot try the "release actions" group. A push to `master` runs `release-tag.yml`, which creates the next tag (without `v`, after 1.0.5) and a GitHub Release from the Conventional Commits since the last tag.
 
 Use Conventional Commits: `<type>[optional scope]: <description>`.
 

@@ -140,6 +140,64 @@ class TestReversiWebController
 		$this->check($res['status'] === 200 && $fake->play->getmReversi()->getmMasuSts() === $before, 'resume with matching settings continues the board');
 		$res = $controller->handle(array('func' => 'redraw'));
 		$this->check($res['status'] === 200 && $res['body'] === $resumeBody, 'resume after a move matches redraw response');
+		$continuationCases = array(
+			array('mAssist', '0', 'getmAssist', 0, 50, 500, 83),
+			array('mGameSpd', '0', 'getmGameSpd', 0, 0, 0, 27),
+			array('mGameSpd', '2', 'getmGameSpd', 2, 100, 1000, 166),
+			array('mEndAnim', '0', 'getmEndAnim', 0, 50, 500, 83),
+			array('mPlayerColor1', '#123456', 'getmPlayerColor1', '#123456', 50, 500, 83)
+		);
+		foreach ($continuationCases as $case) {
+			foreach (array(0, 1) as $undone) {
+				$checkFake = new TestFakeSession();
+				$checkController = new ReversiWebController($checkFake);
+				$checkController->handle(array('func' => 'resume', 'para' => $para));
+				$checkPlay = $checkFake->play;
+				$checkLegal = $checkPlay->getmReversi()->getPoint(1, 0);
+				$checkController->handle(array('func' => 'reversiPlay', 'y' => (string)$checkLegal->gety(), 'x' => (string)$checkLegal->getx()));
+				$checkPlay->setmUndone($undone);
+				$stateBefore = array($checkPlay->getmReversi()->getmMasuSts(), $checkPlay->getmReversi()->getHistoryCnt(), $checkPlay->getmCurColor(), $checkPlay->getmUndone());
+				$changedPara = array_merge($para, array($case[0] => $case[1]));
+				$resumeResult = $checkController->handle(array('func' => 'resume', 'para' => $changedPara));
+				$setting = $checkFake->play->getmSetting();
+				$stateUnchanged = $stateBefore === array($checkFake->play->getmReversi()->getmMasuSts(), $checkFake->play->getmReversi()->getHistoryCnt(), $checkFake->play->getmCurColor(), $checkFake->play->getmUndone());
+				$this->check($resumeResult['status'] === 200 && $stateUnchanged && $setting->{$case[2]}() === $case[3], 'resume preserves game state and applies ' . $case[0] . ' with undone ' . $undone);
+				$this->check($setting->getmPlayDrawInterVal() === $case[4] && $setting->getmPlayCpuInterVal() === $case[5] && $setting->getmEndDrawInterVal() === $case[6], 'resume applies literal speed intervals for ' . $case[0] . ' with undone ' . $undone);
+			}
+		}
+		$assistFake = new TestFakeSession();
+		$assistController = new ReversiWebController($assistFake);
+		$assistController->handle(array('func' => 'resume', 'para' => array_merge($para, array('mAssist' => '1'))));
+		$assistLegal = $assistFake->play->getmReversi()->getPoint(1, 0);
+		$assistController->handle(array('func' => 'reversiPlay', 'y' => (string)$assistLegal->gety(), 'x' => (string)$assistLegal->getx()));
+		$assistReply = json_decode($assistController->handle(array('func' => 'resume', 'para' => array_merge($para, array('mAssist' => '1'))))['body'], true);
+		$assistHasMark = false;
+		foreach ($assistReply['callbacks']['funcs'] as $event) if ($event['func'] === 'DrawSingle' && $event['param4'] > 0) $assistHasMark = true;
+		$this->check($assistHasMark, 'resume with assist draws at least one legal square mark');
+		$noAssistReply = json_decode($checkController->handle(array('func' => 'resume', 'para' => array_merge($para, array('mAssist' => '0'))))['body'], true);
+		$finalSquares = array();
+		foreach ($noAssistReply['callbacks']['funcs'] as $event) if ($event['func'] === 'DrawSingle') $finalSquares[$event['param1'] . ',' . $event['param2']] = $event['param4'];
+		$noAssistHasMark = false;
+		foreach ($finalSquares as $mark) if ($mark > 0) $noAssistHasMark = true;
+		$this->check(count($finalSquares) === 36 && !$noAssistHasMark, 'resume without assist leaves no legal square marks in final draw state');
+		foreach (array(array('mMode', '0', 'getmMode', 0), array('mType', '1', 'getmType', 1), array('mPlayer', '2', 'getmPlayer', 2), array('mMasuCnt', '8', 'getmMasuCnt', 8)) as $change) {
+			$restartFake = new TestFakeSession();
+			$restartController = new ReversiWebController($restartFake);
+			$restartController->handle(array('func' => 'resume', 'para' => $para));
+			$restartLegal = $restartFake->play->getmReversi()->getPoint(1, 0);
+			$restartController->handle(array('func' => 'reversiPlay', 'y' => (string)$restartLegal->gety(), 'x' => (string)$restartLegal->getx()));
+			$newPara = array_merge($para, array($change[0] => $change[1]));
+			$restartResult = $restartController->handle(array('func' => 'resume', 'para' => $newPara));
+			$this->check($restartResult['status'] === 200 && $restartFake->play->getmReversi()->getHistoryCnt() === 0 && $restartFake->play->getmSetting()->{$change[2]}() === $change[3], 'resume starts a fresh game and stores changed ' . $change[0]);
+		}
+		$restoredFake = new TestFakeSession();
+		$restoredController = new ReversiWebController($restoredFake);
+		$restoredController->handle(array('func' => 'resume', 'para' => $para));
+		$restoredLegal = $restoredFake->play->getmReversi()->getPoint(1, 0);
+		$restoredController->handle(array('func' => 'reversiPlay', 'y' => (string)$restoredLegal->gety(), 'x' => (string)$restoredLegal->getx()));
+		$restoredFake->play = unserialize(serialize($restoredFake->play));
+		$restoredResult = $restoredController->handle(array('func' => 'resume', 'para' => array_merge($para, array('mAssist' => '0', 'mGameSpd' => '2'))));
+		$this->check($restoredResult['status'] === 200 && $restoredFake->play->getmReversi()->getHistoryCnt() === 1 && $restoredFake->play->getmSetting()->getmAssist() === 0 && $restoredFake->play->getmSetting()->getmGameSpd() === 2, 'resume after session serialization preserves one move and applies settings');
 		$res = $controller->handle(array('func' => 'resume', 'para' => array('mMode' => '1', 'mAssist' => '0', 'mMasuCnt' => '8')));
 		$this->check($res['status'] === 200 && $fake->play->getmSetting()->getmMasuCnt() === 8 && $fake->play->getmReversi()->getHistoryCnt() === 0, 'resume with different settings starts a new game');
 		$storedBefore = serialize($fake->play);

@@ -434,7 +434,7 @@ class ReversiPlay
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
-	///	@brief				設定が同じ未終了対局か確認
+	///	@brief				同じ相手・強さ・手番・盤の大きさの未終了対局か確認
 	///	@fn				canContinue($setting)
 	///	@param[in]		$setting	対局設定
 	///	@return			続行可能か
@@ -444,7 +444,22 @@ class ReversiPlay
 	public function canContinue(ReversiSetting $setting)
 	{
 		$current = $this->_mSetting;
-		return $this->_mGameEndSts == 0 && $current->getmMode() == $setting->getmMode() && $current->getmType() == $setting->getmType() && $current->getmPlayer() == $setting->getmPlayer() && $current->getmAssist() == $setting->getmAssist() && $current->getmGameSpd() == $setting->getmGameSpd() && $current->getmEndAnim() == $setting->getmEndAnim() && $current->getmMasuCnt() == $setting->getmMasuCnt();
+		return $this->_mGameEndSts == 0 && $current->getmMode() == $setting->getmMode() && $current->getmType() == $setting->getmType() && $current->getmPlayer() == $setting->getmPlayer() && $current->getmMasuCnt() == $setting->getmMasuCnt();
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				対局設定を変更して対局画面を再描画
+	///	@fn				continueWith($setting)
+	///	@param[in]		$setting	対局設定
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function continueWith(ReversiSetting $setting)
+	{
+		$this->_mSetting = $setting;
+		$this->setIntervals();
+		$this->redraw();
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -520,13 +535,18 @@ class ReversiPlay
 		if ($this->_mSetting->getmGameSpd() == ReversiConst::$DEF_GAME_SPD_FAST) {
 			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_FAST_VAL);
 			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_FAST_VAL2);
+			$limit = ReversiConst::$DEF_GAME_SPD_FAST_END;
 		} else if ($this->_mSetting->getmGameSpd() == ReversiConst::$DEF_GAME_SPD_MID) {
 			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_MID_VAL);
 			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_MID_VAL2);
+			$limit = ReversiConst::$DEF_GAME_SPD_MID_END;
 		} else {
 			$this->_mSetting->setmPlayDrawInterVal(ReversiConst::$DEF_GAME_SPD_SLOW_VAL);
 			$this->_mSetting->setmPlayCpuInterVal(ReversiConst::$DEF_GAME_SPD_SLOW_VAL2);
+			$limit = ReversiConst::$DEF_GAME_SPD_SLOW_END;
 		}
+		$size = $this->_mSetting->getmMasuCnt();
+		$this->_mSetting->setmEndDrawInterVal(intdiv($limit, $size * $size));
 	}
 
 	/// @brief 一手戻す
