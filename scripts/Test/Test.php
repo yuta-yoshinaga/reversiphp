@@ -25,6 +25,10 @@ require_once("TestReversiPoint.php");
 $testObj1 = new TestReversiPoint();
 $testObj1->test_run();
 
+require_once("TestRequestOrigin.php");
+$testObj1 = new TestRequestOrigin();
+$testObj1->test_run();
+
 require_once("TestReversiHistory.php");
 $testObj1 = new TestReversiHistory();
 $testObj1->test_run();
@@ -47,6 +51,14 @@ $testObj1->test_run();
 
 require_once("TestReversiWebController.php");
 $testObj1 = new TestReversiWebController();
+$testObj1->test_run();
+
+require_once("TestGameCookie.php");
+$testObj1 = new TestGameCookie();
+$testObj1->test_run();
+
+require_once("TestWholeGame.php");
+$testObj1 = new TestWholeGame();
 $testObj1->test_run();
 
 require_once("TestLayers.php");

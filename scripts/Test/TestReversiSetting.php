@@ -267,10 +267,12 @@ class TestReversiSetting
 			$badSizes = array(0, 1, 4, 7, 9, 17, 18, 20, 300, 1000, -1, 'abc', '8abc', ' 8', "8\n", array(8), NULL); $boardBadOk = true;
 			foreach($badSizes as $size){ $obj = ReversiSetting::fromRequest(array('mMasuCnt' => $size)); if($obj->getmMasuCnt() !== 8) $boardBadOk = false; }
 			$allCnt++; if($boardBadOk){ echo " - [OK] fromRequest invalid board sizes SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest invalid board sizes FAILUR\n";
-			$integerBounds = array('mMode' => array(0, 1), 'mType' => array(0, 2), 'mPlayer' => array(1, 2), 'mAssist' => array(0, 1), 'mGameSpd' => array(0, 2), 'mEndAnim' => array(0, 1), 'mMasuCntMenu' => array(0, 5), 'mPlayCpuInterVal' => array(0, 10000), 'mPlayDrawInterVal' => array(0, 10000), 'mEndDrawInterVal' => array(0, 10000), 'mEndInterVal' => array(0, 10000));
+			$integerBounds = array('mMode' => array(0, 1), 'mType' => array(0, 3), 'mPlayer' => array(1, 2), 'mAssist' => array(0, 1), 'mGameSpd' => array(0, 2), 'mEndAnim' => array(0, 1), 'mMasuCntMenu' => array(0, 5), 'mPlayCpuInterVal' => array(0, 10000), 'mPlayDrawInterVal' => array(0, 10000), 'mEndDrawInterVal' => array(0, 10000), 'mEndInterVal' => array(0, 10000));
 			$boundsOk = true;
 			foreach($integerBounds as $key => $bounds){ $getter = $getters[$key]; foreach(array($bounds[0], $bounds[1]) as $bound){ $obj = ReversiSetting::fromRequest(array($key => $bound)); if($obj->$getter() !== $bound) $boundsOk = false; } foreach(array($bounds[0] - 1, $bounds[1] + 1) as $outside){ $obj = ReversiSetting::fromRequest(array($key => $outside)); if($obj->$getter() !== $defaults[$key]) $boundsOk = false; } }
 			$allCnt++; if($boundsOk){ echo " - [OK] fromRequest integer bounds SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest integer bounds FAILUR\n";
+			$type4 = ReversiSetting::fromRequest(array('mType' => 4));
+			$allCnt++; if($type4->getmType() === $defaults['mType']){ echo " - [OK] fromRequest rejects type 4 SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest accepts type 4 FAILUR\n";
 			$invalidContainersOk = true;
 			foreach(array('not an array', NULL, array()) as $data){ if($readSettings(ReversiSetting::fromRequest($data)) !== $defaults) $invalidContainersOk = false; }
 			$allCnt++; if($invalidContainersOk){ echo " - [OK] fromRequest invalid containers SUCCESS\n"; $curCnt++; } else echo " - [Error] fromRequest invalid containers FAILUR\n";
