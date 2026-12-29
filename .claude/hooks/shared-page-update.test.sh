@@ -52,7 +52,7 @@ case_release_payload() {
   [[ $(git -C "$TMP/repo" diff-tree --no-commit-id --name-only -r HEAD | sort | tr '\n' ' ') == '.claude/scripts/shared-page.version css/asset.txt fonts/asset.txt images/asset.txt index.html js/asset.txt manifest.json ' ]] || return 1
   [[ $(git -C "$TMP/repo" show HEAD:README.md) == base ]] || return 1
   calls_have 'pr create --base develop --head chore/shared-page --title feat: use the page of reversigo v2.0.0' || return 1
-  grep -Fq 'features: []' "$TMP/shared-page-pr.md" && grep -Fq '変更した画面のファイル' "$TMP/shared-page-pr.md" && grep -Fq 'CI が動いている' "$TMP/shared-page-pr.md" && grep -Fq 'マージすると開発環境 https://reversiphp-dev.onrender.com/ に反映されます。' "$TMP/shared-page-pr.md"
+  grep -Fq '新しい `features` が増えていない（このサーバーが使うものは `index.html` の起動行にあります）' "$TMP/shared-page-pr.md" && grep -Fq '変更した画面のファイル' "$TMP/shared-page-pr.md" && grep -Fq 'CI が動いている' "$TMP/shared-page-pr.md" && grep -Fq 'マージすると開発環境 https://reversiphp-dev.onrender.com/ に反映されます。' "$TMP/shared-page-pr.md"
 }
 case_deleted_payload() {
   setup_repo || return 1

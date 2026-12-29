@@ -124,10 +124,23 @@ class TestWholeGame
 			if ($hadPass && $mode == 1 && $assist == 1) $this->passCovered = true;
 			$this->applyEvents($events, $screen);
 			$play = $session->load();
+			if ($moveNo % 5 === 0 && $play->getmGameEndSts() == 0) {
+				$redraw = $controller->handle(array('func' => 'redraw'));
+				$redrawnScreen = array();
+				$this->applyEvents(json_decode($redraw['body'], true)['callbacks']['funcs'], $redrawnScreen);
+				if (!$this->sameScreen($redrawnScreen, $screen, $size)) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'redraw differs from ongoing screen'));
+			}
 			$difference = $this->checkState($play, $screen, $assist, $mode, $player, $events, true);
 			if ($difference !== '') return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, $difference));
 		}
 		if ($play->getmGameEndSts() == 0) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'game did not end within size*size moves'));
+		$storedEnded = serialize($play);
+		$endedEvents = $events;
+		$redraw = $controller->handle(array('func' => 'redraw'));
+		$redrawEvents = json_decode($redraw['body'], true)['callbacks']['funcs'];
+		if (serialize($session->load()) !== $storedEnded) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'ended redraw changed stored game'));
+		if ($this->selectedEndEvents($endedEvents) !== $this->selectedEndEvents($redrawEvents)) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'ended redraw result/dialog differs'));
+		if (!$this->sameScreen($screen, $this->screenFromEvents($redrawEvents), $size)) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'ended redraw screen differs'));
 		return array('ok' => true, 'moves' => $moveNo, 'difference' => '');
 	}
 
@@ -179,21 +192,90 @@ class TestWholeGame
 			if ($rev->getColorEna($play->getmCurColor()) != 0) return 'current color has no legal move';
 			if ($mode == 0 && $play->getmCurColor() != ($player == 1 ? 1 : 2)) return 'CPU turn is not player color';
 		}
+		$lastMoves = array();
+		foreach ($events as $event) if ($event['func'] === 'LastMove') $lastMoves[] = array((int)$event['param1'], (int)$event['param2']);
+		if (count($lastMoves) === 0) return 'reply has no LastMove';
+		$lastMove = $lastMoves[count($lastMoves) - 1];
+		{
+			$count = $rev->getHistoryCnt();
+			$expected = array(-1, -1);
+			if ($count > 0 && !($ended && $play->getmSetting()->getmEndAnim() == 1)) {
+				$point = $rev->getHistory($count - 1)->getPoint();
+				$expected = array($point->gety(), $point->getx());
+			}
+			if ($lastMove !== $expected) return 'LastMove differs from history';
+		}
 		if ($checkStatus) {
 			$last = NULL;
 			$endDialogs = 0;
-			foreach ($events as $event) {
+			$results = array();
+			$resultIndex = -1;
+			$dialogIndex = -1;
+			foreach ($events as $index => $event) {
+				if ($event['func'] === 'GameResult') { $results[] = array((int)$event['param1'], (int)$event['param2'], (int)$event['param3']); $resultIndex = $index; }
 				if ($event['func'] === 'CurStsMsg') $last = $event['param1'];
 				if ($event['func'] === 'ViewMsgDlg' && $event['param1'] === 'ゲーム終了') {
 					$endDialogs++;
-					if ($event['param2'] !== "プレイヤー1 = $black プレイヤー2 = $white" . $this->winnerSuffix($play, $black, $white)) return 'game-end dialog score differs from screen';
+					$dialogIndex = $index;
+					if ($event['param2'] !== "プレイヤー1 = $black プレイヤー2 = $white\n" . $this->winnerSuffix($play, $black, $white)) return 'game-end dialog score differs from screen';
 				}
 			}
 			if ($last !== NULL && $last !== "プレイヤー1 = $black プレイヤー2 = $white") return 'CurStsMsg differs from screen';
 			if ($ended && $endDialogs !== 1) return 'game end dialog count=' . $endDialogs;
+			if ($ended) {
+				$expectedPlayer = $mode == 0 ? $play->getmSetting()->getmPlayer() : 0;
+				$expectedLevel = $expectedPlayer == 0 ? 0 : $play->getmSetting()->getmType();
+				if ($results !== array(array($black == $white ? 0 : ($black > $white ? 1 : 2), $expectedPlayer, $expectedLevel))) return 'game result differs from screen or is not exactly once';
+				if ($resultIndex < 0 || $dialogIndex < 0 || $resultIndex >= $dialogIndex) return 'game result must precede game end dialog';
+			} else if (count($results) !== 0) return 'game result sent before game end';
 			if ($ended) for ($y = 0; $y < $size; $y++) for ($x = 0; $x < $size; $x++) if ($screen[$y][$x][1] != 0) return "ended mark at $y,$x";
 		}
 		return '';
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			終局通知を選ぶ
+	///	@fn				selectedEndEvents($events)
+	///	@return			終局通知
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	private function selectedEndEvents($events)
+	{
+		$selected = array();
+		foreach ($events as $event) if ($event['func'] === 'GameResult' || ($event['func'] === 'ViewMsgDlg' && $event['param1'] === 'ゲーム終了')) $selected[] = $event;
+		return $selected;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			描画イベントから画面を作る
+	///	@fn				screenFromEvents($events)
+	///	@return			画面
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	private function screenFromEvents($events)
+	{
+		$screen = array();
+		$this->applyEvents($events, $screen);
+		return $screen;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			画面をマスごとに比較
+	///	@fn				sameScreen($left, $right, $size)
+	///	@return			一致するか
+	///	@author			Yuta Yoshinaga
+	///	@date			2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	private function sameScreen($left, $right, $size)
+	{
+		if (count($left) !== $size || count($right) !== $size) return false;
+		for ($y = 0; $y < $size; $y++) {
+			if (!isset($left[$y], $right[$y]) || count($left[$y]) !== $size || count($right[$y]) !== $size) return false;
+			for ($x = 0; $x < $size; $x++) if (!isset($left[$y][$x], $right[$y][$x]) || $left[$y][$x] !== $right[$y][$x]) return false;
+		}
+		return true;
 	}
 
 	////////////////////////////////////////////////////////////////////////////////

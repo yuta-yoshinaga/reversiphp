@@ -18,7 +18,7 @@ invoke() { bash "$SCRIPT" "$@"; }
 fail=0; pass=0
 check() { local name=$1; shift; if "$@"; then echo "ok - $name"; pass=$((pass+1)); else echo "FAIL - $name"; fail=$((fail+1)); fi; }
 sync_ok() { invoke sync v1.2.3 >/dev/null; }
-check_sync_check() { write_source; sync_ok && invoke check >"$TMP/out" && grep -Fxq 'the page matches reversigo v1.2.3' "$TMP/out" && grep -Fxq "        Reversi.start('#reversi', { url: './scripts/Controller/index.php', para: 'fields', storage: 'php', dialect: 'legacy', features: [] });" "$ROOT/index.html" && grep -Fxq '    <meta property="og:image" content="https://reversiphp.onrender.com/images/preview.png">' "$ROOT/index.html"; }
+check_sync_check() { write_source; sync_ok && invoke check >"$TMP/out" && grep -Fxq 'the page matches reversigo v1.2.3' "$TMP/out" && grep -Fxq "        Reversi.start('#reversi', { url: './scripts/Controller/index.php', para: 'fields', storage: 'php', dialect: 'legacy', features: ['resume', 'redraw', 'GameResult'] });" "$ROOT/index.html" && grep -Fxq '    <meta property="og:image" content="https://reversiphp.onrender.com/images/preview.png">' "$ROOT/index.html"; }
 check 'sync, check, startup and og image rewrites' check_sync_check
 check_no_final_newline() { write_source; printf '%s\n%s' "$START" "$OG" > "$SOURCE/index.html"; sync_ok && [[ $(tail -c 1 "$ROOT/index.html" | wc -l) -eq 0 ]] && invoke check >/dev/null; }
 check 'preserves an index without a final newline' check_no_final_newline

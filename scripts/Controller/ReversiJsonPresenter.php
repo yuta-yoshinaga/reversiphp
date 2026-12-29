@@ -103,6 +103,35 @@ class ReversiJsonPresenter implements ReversiOutput
 	///	@author			Yuta Yoshinaga
 	///	@date			2026.12.28
 	////////////////////////////////////////////////////////////////////////////////
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				最後の着手を追加
+	///	@fn				lastMove($y, $x)
+	///	@param[in]		$y			縦の位置
+	///	@param[in]		$x			横の位置
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date				2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function lastMove($y, $x)
+	{
+		$this->_callbacks[] = array("func" => "LastMove", "param1" => $y, "param2" => $x);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
+	///	@brief				対局結果を追加
+	///	@fn				gameResult($winner, $player, $level)
+	///	@param[in]		$winner		勝者
+	///	@param[in]		$player		プレイヤーの色
+	///	@param[in]		$level		CPU の強さ
+	///	@return			ありません
+	///	@author			Yuta Yoshinaga
+	///	@date				2026.12.29
+	////////////////////////////////////////////////////////////////////////////////
+	public function gameResult($winner, $player, $level)
+	{
+		$this->_callbacks[] = array("func" => "GameResult", "param1" => $winner, "param2" => $player, "param3" => $level);
+	}
+
 	public function result()
 	{
 		$callbacks = array();

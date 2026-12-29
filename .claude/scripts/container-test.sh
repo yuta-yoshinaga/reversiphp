@@ -169,6 +169,9 @@ replay() {
   replay 'y is a list' -d func=reversiPlay -d 'y[]=1' -d x=1
   replay 'the game goes on after bad requests' -d func=reversiPlay -d y=1 -d x=2
   replay 'reset' -d func=reset
+  replay 'redraw' -d func=redraw
+  replay 'resume same settings' -d func=resume -d 'para[mMode]=1' -d 'para[mAssist]=1' -d 'para[mMasuCnt]=6'
+  replay 'resume different board size' -d func=resume -d 'para[mMode]=1' -d 'para[mAssist]=1' -d 'para[mMasuCnt]=8'
 } >"$tmp/replies"
 if [ "${UPDATE_GOLDEN:-}" = 1 ]; then cp "$tmp/replies" "$golden"; echo 'note the recorded replies were rewritten'; fi
 if diff -u "$golden" "$tmp/replies"; then ok 'replies match the recorded ones'; else ng 'replies differ from the recorded ones'; fi
