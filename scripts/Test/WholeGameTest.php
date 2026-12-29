@@ -1,94 +1,68 @@
 <?php
 
 ////////////////////////////////////////////////////////////////////////////////
-///	@file			TestWholeGame.php
+///	@file			WholeGameTest.php
 ///	@brief			対局全体の画面通知テスト
-///	@author			Yuta Yoshinaga
-///	@date			2026.12.29
-///
-/// Copyright (c) 2026 Yuta Yoshinaga.
-///
-/// This software is released under the MIT License. See LICENSE.
-///
 ////////////////////////////////////////////////////////////////////////////////
 
-require_once("../Controller/ReversiWebController.php");
-require_once("../Controller/GameCookie.php");
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../Controller/ReversiWebController.php';
+require_once __DIR__ . '/../Controller/GameCookie.php';
 
 ////////////////////////////////////////////////////////////////////////////////
-///	@class			TestWholeGame
+///	@class			WholeGameTest
 ///	@brief			画面通知を追跡して対局全体を確認するクラス
-///
 ////////////////////////////////////////////////////////////////////////////////
-class TestWholeGame
+final class WholeGameTest extends TestCase
 {
-	private $allCnt = 0;
-	private $curCnt = 0;
 	private $passCovered = false;
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			全ケース実行
-	///	@fn				test_run()
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
-	public function test_run()
+	/// 対局ごとの設定と乱数種を返す。
+	public static function games(): array
 	{
-		$this->allCnt = 0;
-		$this->curCnt = 0;
-		$this->passCovered = false;
-		echo "[TestWholeGame] Start\n";
-		$groups = array();
+		$games = array();
 		foreach (array(6, 8) as $size) {
 			foreach (array(array(1, 2, 2), array(0, 0, 1), array(0, 1, 1), array(0, 2, 1), array(0, 3, 1), array(0, 0, 2), array(0, 1, 2), array(0, 2, 2), array(0, 3, 2)) as $cfg) {
 				list($mode, $type, $player) = $cfg;
-				$key = $mode . '/' . $type . '/' . $player;
-				if (!isset($groups[$key])) $groups[$key] = array('games' => 0, 'moves' => 0, 'ok' => true, 'difference' => '');
 				for ($assist = 0; $assist <= 1; $assist++) {
 					// 二人対戦はパスを通すため数を増やす。ほかは、大きさ、色、アシストで終了アニメーションを交互にする。
 					for ($seedNo = 0; $seedNo < ($mode == 1 && $size == 6 ? 3 : 1); $seedNo++) {
 						$endAnim = ($size / 2 + $player + $assist + $seedNo) % 2;
 						// 3、101、201 は、6x6 の二人対戦でパスが起きる種。
 						$seed = $mode == 1 ? array(3, 101, 201)[$seedNo] : 5700 + $size * 100 + $type * 10 + $player + $assist * 3;
-						$game = $this->playGame($size, $mode, $type, $player, $assist, $endAnim, $seed);
-						$groups[$key]['games']++;
-						$groups[$key]['moves'] += $game['moves'];
-						if (!$game['ok']) {
-							$groups[$key]['ok'] = false;
-							if ($groups[$key]['difference'] === '') $groups[$key]['difference'] = $game['difference'];
-						}
+						$games['size=' . $size . ' mode=' . $mode . ' type=' . $type . ' player=' . $player . ' assist=' . $assist . ' seed=' . $seed] = array($size, $mode, $type, $player, $assist, $endAnim, $seed);
 					}
 				}
 			}
 		}
-		$game = $this->playGame(16, 0, 1, 1, 1, 0, 57161601);
-		$key = '0/1/1';
-		$groups[$key]['games']++;
-		$groups[$key]['moves'] += $game['moves'];
-		if (!$game['ok']) {
-			$groups[$key]['ok'] = false;
-			if ($groups[$key]['difference'] === '') $groups[$key]['difference'] = $game['difference'];
-		}
-		foreach ($groups as $key => $group) {
-			$this->check($group['ok'], $key . ' games=' . $group['games'] . ' moves=' . $group['moves'] . ($group['difference'] === '' ? '' : ' ' . $group['difference']));
-		}
-		$this->check($this->passCovered, 'two-player assist-on games contain a pass');
-		$result = $this->allCnt === $this->curCnt ? "SUCCESS" : "FAILUR";
-		echo "[TestWholeGame] End $this->curCnt / $this->allCnt $result\n\n";
+		$games['size=16 mode=0 type=1 player=1 assist=1 seed=57161601'] = array(16, 0, 1, 1, 1, 0, 57161601);
+		return $games;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			設定から終局までの画面を確認
-	///	@fn				playGame($size, $mode, $type, $player, $assist, $endAnim, $seed)
-	///	@return			結果
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// すべての設定で一局を終え、画面と対局状態の一致を確認する。
+	#[DataProvider('games')]
+	public function testGameCompletesWithConsistentScreen(int $size, int $mode, int $type, int $player, int $assist, int $endAnim, int $seed): void
+	{
+		$this->passCovered = false;
+		$result = $this->playGame($size, $mode, $type, $player, $assist, $endAnim, $seed);
+		self::assertSame(true, $result['ok'], $result['difference']);
+	}
+
+	/// 6x6 のアシストあり二人対戦の 3 局のどれかで、パスの通知が起きることを確認する。
+	public function testAssistTwoPlayerGamesContainPass(): void
+	{
+		$this->passCovered = false;
+		foreach (array(3, 101, 201) as $seedNo => $seed) $this->playGame(6, 1, 2, 2, 1, (6 / 2 + 2 + 1 + $seedNo) % 2, $seed);
+		self::assertSame(true, $this->passCovered);
+	}
+
+	/// 設定から終局まで盤面通知と保存状態を確認する。
 	private function playGame($size, $mode, $type, $player, $assist, $endAnim, $seed)
 	{
 		srand($seed);
-		$session = new TestWholeGameSession();
+		$session = new FakeWholeGameSession();
 		$controller = new ReversiWebController($session);
 		$screen = array();
 		$moveNo = 0;
@@ -168,13 +142,7 @@ class TestWholeGame
 		return array('ok' => true, 'moves' => $moveNo, 'difference' => '');
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			描画イベントを画面モデルへ適用
-	///	@fn				applyEvents($events, &$screen)
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 描画通知を画面モデルへ適用する。
 	private function applyEvents($events, &$screen)
 	{
 		foreach ($events as $event) {
@@ -182,13 +150,7 @@ class TestWholeGame
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			画面と保存対局を比較
-	///	@fn				checkState($play, $screen, $assist, $mode, $player, $events, $checkStatus)
-	///	@return			最初の差分
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 画面通知と対局状態の最初の差分を返す。
 	private function checkState($play, $screen, $assist, $mode, $player, $events, $checkStatus)
 	{
 		$rev = $play->getmReversi();
@@ -268,13 +230,7 @@ class TestWholeGame
 		return '';
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			終局通知を選ぶ
-	///	@fn				selectedEndEvents($events)
-	///	@return			終局通知
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 終局に関係する通知だけを選ぶ。
 	private function selectedEndEvents($events)
 	{
 		$selected = array();
@@ -282,13 +238,7 @@ class TestWholeGame
 		return $selected;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			描画イベントから画面を作る
-	///	@fn				screenFromEvents($events)
-	///	@return			画面
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 描画通知から画面モデルを作る。
 	private function screenFromEvents($events)
 	{
 		$screen = array();
@@ -296,13 +246,7 @@ class TestWholeGame
 		return $screen;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			画面をマスごとに比較
-	///	@fn				sameScreen($left, $right, $size)
-	///	@return			一致するか
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 二つの画面モデルが一致するか返す。
 	private function sameScreen($left, $right, $size)
 	{
 		if (count($left) !== $size || count($right) !== $size) return false;
@@ -313,13 +257,7 @@ class TestWholeGame
 		return true;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			終局メッセージの勝敗文を取得
-	///	@fn				winnerSuffix($play, $black, $white)
-	///	@return			勝敗文
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 得点に対応する勝敗文を返す。
 	private function winnerSuffix($play, $black, $white)
 	{
 		$setting = $play->getmSetting();
@@ -330,70 +268,31 @@ class TestWholeGame
 		return $you > $cpu ? 'あなたの勝ちです。' : 'あなたの負けです。';
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			失敗位置を作成
-	///	@fn				where($size, $seed, $move, $difference)
-	///	@return			位置情報
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 差分位置を示す文字列を作る。
 	private function where($size, $seed, $move, $difference)
 	{
 		return "size=$size seed=$seed move=$move first difference=$difference";
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ケース結果を記録
-	///	@fn				check($ok, $name)
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
-	private function check($ok, $name)
-	{
-		$this->allCnt++;
-		if ($ok) {
-			$this->curCnt++;
-			echo " - [OK] $name SUCCESS\n";
-		} else {
-			echo " - [Error] $name FAILUR\n";
-		}
-	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-///	@class			TestWholeGameSession
+///	@class			FakeWholeGameSession
 ///	@brief			直列化を行う対局セッション代替
-///
 ////////////////////////////////////////////////////////////////////////////////
-class TestWholeGameSession
+final class FakeWholeGameSession
 {
 	private $serialized = NULL;
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			保存対局を読み込み
-	///	@fn				load()
-	///	@return			対局
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
+	/// 保存対局を読み込む。
 	public function load()
 	{
 		return $this->serialized === NULL ? NULL : unserialize($this->serialized);
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			対局を保存
-	///	@fn				save($play)
-	///	@param[in]		$play			対局
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
-	public function save($play)
+	/// 対局を直列化して保存する。
+	public function save($play): void
 	{
 		$this->serialized = serialize($play);
 	}
 }
-
-?>
