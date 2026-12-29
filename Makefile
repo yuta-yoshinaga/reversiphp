@@ -1,4 +1,4 @@
-.PHONY: run test lint hooks-test check shared-page
+.PHONY: run test install lint hooks-test check shared-page
 
 PORT ?= 8080
 
@@ -7,6 +7,9 @@ run:
 
 test:
 	bash .claude/scripts/run-tests.sh
+
+install:
+	bash .claude/scripts/composer.sh install
 
 lint:
 	bash .claude/scripts/lint.sh

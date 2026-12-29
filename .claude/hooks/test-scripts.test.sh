@@ -8,7 +8,7 @@ fixture=$tmp/tree
 mkdir -p "$bin" "$fixture"
 cp -R "$root/.claude" "$fixture/"
 mkdir -p "$fixture/scripts/Test"
-for tool in bash dirname pwd mktemp grep cat id git sed rm chmod; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+for tool in bash dirname pwd mktemp grep cat id git sed rm chmod mkdir; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
 passed=0
 failed=0
 check() {
@@ -16,49 +16,61 @@ check() {
   if "$@"; then printf 'ok %s\n' "$name"; passed=$((passed + 1)); else printf 'not ok %s\n' "$name"; failed=$((failed + 1)); fi
 }
 expect_status() { expected=$1; shift; "$@" >/dev/null 2>&1; actual=$?; [ "$actual" -eq "$expected" ]; }
-suites=$(sed -n 's/.*"$end_count" -ne \([0-9]*\).*/\1/p' "$root/.claude/scripts/run-tests.sh")
-valid_output() {
-  local i
-  for ((i = 1; i <= suites; i++)); do printf '[TestSuite%s] End %s / %s SUCCESS\n' "$i" "$i" "$i"; done
-  printf 'execute [Test.php] now successed!\n'
-}
-check 'expected suite count matches Test.php' [ "$suites" = "$(grep -c -- '->test_run()' "$root/scripts/Test/Test.php")" ]
+mkdir -p "$fixture/vendor/bin"
+: > "$fixture/vendor/bin/phpunit"
+chmod +x "$fixture/vendor/bin/phpunit"
 cat > "$bin/php" <<'STUB'
 #!/usr/bin/env bash
+printf '%s\n' "$*" > "$PHP_ARGS"
 cat "$PHP_OUTPUT"
 exit "${PHP_STATUS:-0}"
 STUB
 chmod +x "$bin/php"
 cat > "$bin/docker" <<'STUB'
 #!/usr/bin/env bash
-if [ "${DOCKER_INSPECT:-yes}" = no ]; then exit 1; fi
+if [[ "$1" == image && "$2" == inspect ]]; then
+  [ "${DOCKER_INSPECT:-yes}" = no ] && exit 1
+  exit "${DOCKER_INSPECT_STATUS:-0}"
+fi
 printf '%s\n' "$*" > "$DOCKER_ARGS"
 STUB
 chmod +x "$bin/docker"
-export PATH="$bin" PHP_OUTPUT=$tmp/output PHP_STATUS=0 DOCKER_ARGS=$tmp/docker-args
-valid_output > "$PHP_OUTPUT"
-check 'run tests success' expect_status 0 bash "$fixture/.claude/scripts/run-tests.sh"
-printf 'diagnostic\n' > "$PHP_OUTPUT"
-check 'run tests missing end rows' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
-valid_output | sed '1d' > "$PHP_OUTPUT"
-check 'run tests one suite missing' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
-valid_output | sed '1s/1 \/ 1/1 \/ 2/' > "$PHP_OUTPUT"
-check 'run tests unequal counts' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
-valid_output | sed '1s/$/ [Error]/' > "$PHP_OUTPUT"
-check 'run tests error marker' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
-valid_output | sed '$d' > "$PHP_OUTPUT"
-check 'run tests missing success line' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
-valid_output | sed '1s/$/\nPHP Warning: sample/' > "$PHP_OUTPUT"
-check 'run tests diagnostic line' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
-valid_output > "$PHP_OUTPUT"; export PHP_STATUS=8
-check 'run tests nonzero PHP' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
+export PATH="$bin" PHP_OUTPUT=$tmp/output PHP_STATUS=0 PHP_ARGS=$tmp/php-args DOCKER_ARGS=$tmp/docker-args DOCKER_INSPECT_STATUS=0
+printf 'OK (12 tests, 60 assertions)\n' > "$PHP_OUTPUT"
+check 'run tests successful PHPUnit output' expect_status 0 bash "$fixture/.claude/scripts/run-tests.sh"
+printf 'FAILURES!\n' > "$PHP_OUTPUT"; export PHP_STATUS=1
+check 'run tests returns PHPUnit failure' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
+printf 'no success summary\n' > "$PHP_OUTPUT"; export PHP_STATUS=0
+check 'run tests rejects zero without OK summary' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
+printf 'Deprecated: sample in /app/a.php on line 3\nOK (12 tests, 60 assertions)\n' > "$PHP_OUTPUT"
+check 'run tests rejects a diagnostic while loading' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
+printf 'no success summary\n' > "$PHP_OUTPUT"
+check 'run tests allows list mode without OK summary' expect_status 0 bash "$fixture/.claude/scripts/run-tests.sh" --list-tests
+check 'run tests passes arguments to PHP' grep -Fx -- '-d display_errors=1 -d error_reporting=-1 vendor/bin/phpunit --list-tests' "$PHP_ARGS"
+rm -rf "$fixture/vendor"
+check 'run tests rejects missing vendor' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
+mkdir -p "$fixture/vendor/bin"; : > "$fixture/vendor/bin/phpunit"; chmod +x "$fixture/vendor/bin/phpunit"
 export PHP_STATUS=127
-check 'run tests PHP unavailable' expect_status 127 bash "$fixture/.claude/scripts/run-tests.sh"
+check 'run tests PHP unavailable has priority' expect_status 127 bash "$fixture/.claude/scripts/run-tests.sh"
 export PHP_STATUS=0
+cat > "$bin/composer" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" > "$COMPOSER_ARGS"
+STUB
+chmod +x "$bin/composer"
+export COMPOSER_ARGS=$tmp/composer-args
+check 'composer uses host executable' bash "$fixture/.claude/scripts/composer.sh" install
+check 'composer host arguments' grep -Fx -- 'install' "$COMPOSER_ARGS"
+rm "$bin/composer"
+check 'composer docker arguments' bash "$fixture/.claude/scripts/composer.sh" install
+check 'composer docker user volume and command' bash -c 'grep -Fq -- "--user $UID:" "$1" && grep -Fq -- "-v $2:/app -w /app composer:2 composer install" "$1"' _ "$DOCKER_ARGS" "$fixture"
+export DOCKER_INSPECT_STATUS=1
+check 'composer missing image 127' expect_status 127 bash "$fixture/.claude/scripts/composer.sh" install
+
 # PHP takes precedence over Docker.
 check 'php prefers PATH PHP' bash -c '"$1" -v' _ "$fixture/.claude/scripts/php.sh"
 rm "$bin/php"
-export DOCKER_INSPECT=yes REVERSIPHP_PHP_IMAGE=custom:tag
+export DOCKER_INSPECT=yes DOCKER_INSPECT_STATUS=0 REVERSIPHP_PHP_IMAGE=custom:tag
 (cd "$fixture/scripts/Test" && bash "$fixture/.claude/scripts/php.sh" -v) >/dev/null
 check 'php docker arguments and cwd' bash -c 'grep -F -- "-w /app/scripts/Test custom:tag php -v" "$1"' _ "$DOCKER_ARGS"
 export DOCKER_INSPECT=no
