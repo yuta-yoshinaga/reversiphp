@@ -114,6 +114,10 @@ class TestReversiWebController
 		}
 
 		$fake = new TestFakeSession();
+		$res = (new ReversiWebController($fake))->handle(array('func' => 'undo'));
+		$this->check($res['status'] === 409 && $fake->saves === 0, 'undo without a game returns 409');
+
+		$fake = new TestFakeSession();
 		$res = (new ReversiWebController($fake))->handle(array('func' => 'reset'));
 		$this->check($res['status'] === 409 && $res['body'] === $emptyBody && $res['headers'] === $this->jsonHeaders() && $fake->saves === 0 && $fake->play === NULL, 'no-game reset returns exact 409 without saving');
 		$fake = new TestFakeSession();
@@ -262,15 +266,17 @@ class TestReversiWebController
 		$presenter->curColMsg('c');
 		$presenter->curStsMsg('s');
 		$presenter->wait(5);
+		$presenter->moves('1e3', true);
 		$got = $presenter->result()['callbacks']['funcs'];
 		$expectedEvents = array(
 			array('func' => 'ViewMsgDlg', 'param1' => 'a', 'param2' => 'b'),
 			array('func' => 'DrawSingle', 'param1' => 1, 'param2' => 2, 'param3' => 3, 'param4' => 4, 'param5' => 't'),
 			array('func' => 'CurColMsg', 'param1' => 'c'),
 			array('func' => 'CurStsMsg', 'param1' => 's'),
-			array('func' => 'Wait', 'param1' => 5)
+			array('func' => 'Wait', 'param1' => 5),
+			array('func' => 'Moves', 'param1' => '1e3', 'param2' => '1')
 		);
-		$this->check($got === $expectedEvents, 'five notification names and parameter order');
+		$this->check($got === $expectedEvents, 'notification names and parameter order including Moves');
 
 		$presenter = new ReversiJsonPresenter();
 		$play = new TestFakePlay();
@@ -280,8 +286,9 @@ class TestReversiWebController
 		call_user_func($play->delegates['setCurColMsg'], 'c');
 		call_user_func($play->delegates['setCurStsMsg'], 's');
 		call_user_func($play->delegates['setWait'], 5);
+		call_user_func($play->delegates['setMoves'], '1e3', true);
 		$got = $presenter->result()['callbacks']['funcs'];
-		$this->check($got === $expectedEvents, 'the interactor passes on all five notifications');
+		$this->check($got === $expectedEvents, 'the interactor passes all notifications including Moves');
 
 		$fake = new TestFakeSession();
 		$controller = new ReversiWebController($fake);
@@ -303,6 +310,9 @@ class TestReversiWebController
 			$this->readBoard($fake->play) === $expectedBoard && $fake->saves === 3,
 			'reset returns to the first position and saves'
 		);
+		$controller->handle(array('func' => 'reversiPlay', 'y' => '1', 'x' => '3'));
+		$res = $controller->handle(array('func' => 'undo'));
+		$this->check($res['status'] === 200 && $this->readBoard($fake->play) === $expectedBoard && $fake->play->getmReversi()->getHistoryCnt() === 0 && $fake->saves === 5, 'undo restores board and stores changed game');
 	}
 
 	////////////////////////////////////////////////////////////////////////////////

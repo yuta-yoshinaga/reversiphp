@@ -79,6 +79,9 @@ interface ReversiOutput
 
 	/// @brief 対局結果を通知
 	public function gameResult($winner, $player, $level);
+
+	/// @brief 棋譜を通知
+	public function moves($text, $canUndo);
 }
 
 ?>

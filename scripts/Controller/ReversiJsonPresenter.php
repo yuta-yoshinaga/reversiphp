@@ -132,6 +132,12 @@ class ReversiJsonPresenter implements ReversiOutput
 		$this->_callbacks[] = array("func" => "GameResult", "param1" => $winner, "param2" => $player, "param3" => $level);
 	}
 
+	/// @brief 棋譜通知を追加
+	public function moves($text, $canUndo)
+	{
+		$this->_callbacks[] = array("func" => "Moves", "param1" => $text, "param2" => $canUndo ? "1" : "");
+	}
+
 	public function result()
 	{
 		$callbacks = array();

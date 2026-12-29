@@ -78,6 +78,12 @@ class ReversiInteractor
 			$output->gameResult($winner, $player, $level);
 		});
 		$reversiPlay->setGameResult($gameResult);
+
+		$moves = new Delegate();
+		$moves->add(function($text, $canUndo) use ($output) {
+			$output->moves($text, $canUndo);
+		});
+		$reversiPlay->setMoves($moves);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -131,6 +137,12 @@ class ReversiInteractor
 	public function redraw()
 	{
 		$this->_reversiPlay->redraw();
+	}
+
+	/// @brief 一手戻す
+	public function undo()
+	{
+		$this->_reversiPlay->undo();
 	}
 }
 

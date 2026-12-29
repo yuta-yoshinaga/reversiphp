@@ -820,14 +820,110 @@ class TestReversiPlay
 			if ($continueOk && $redrawOk) { echo " - [OK] canContinue and redraw preserve game SUCCESS\n"; $curCnt++; }
 			else echo " - [Error] continue fields or redraw state/result mismatch FAILUR\n";
 
+			// *** TEST CASE 42 *** //
+			// 待ったは、直前に打つ前の盤、手番、置けるマスへ一手ずつ戻す。CPU の応手とパスも一緒に戻る。
+			$allCnt++;
+			$undoOk = array();
+			foreach (array(array(1, 1), array(0, 1), array(0, 2)) as $config) {
+				srand(62);
+				$play = $this->newPlay($events, $config[0], 0, $config[1], 1, 0, 6);
+				$states = array($this->undoState($play));
+				$moves = array("31", "43", "54", "53", "44", "45", "24", "55");
+				$passed = false;
+				for ($i = 0; $i < 8; $i++) {
+					if ($config[0] === 1) $move = array((int)$moves[$i][0], (int)$moves[$i][1]);
+					else {
+						$point = $play->getmReversi()->getPoint($config[1], 0);
+						$move = array($point->gety(), $point->getx());
+					}
+					$events = array();
+					$play->reversiPlay($move[0], $move[1]);
+					if ($play->getmGameEndSts() != 0) break;
+					$passed = $passed || in_array(array("dlg", "", "プレイヤー1はパスです。"), $events, true);
+					$states[] = $this->undoState($play);
+				}
+				$ok = count($states) > 4 && ($config[0] === 0 || $passed) && $play->getmGameEndSts() == 0 && $play->getmUndone() === 0;
+				array_pop($states);
+				while (count($states) > 0) {
+					$expected = array_pop($states);
+					$events = array();
+					$play->undo();
+					$list = $this->eventsOf($events, "moves");
+					$ok = $ok && $this->undoState($play) === $expected && $play->getmUndone() === 1 && count($list) === 1 && $list[0][2] === (count($states) > 0 ? 1 : 0);
+				}
+				// 白番の一手目は CPU の石で、戻せない。
+				$before = serialize($play);
+				$play->undo();
+				$ok = $ok && serialize($play) === $before && $play->getmReversi()->getHistoryCnt() === ($config[1] === 2 ? 1 : 0);
+				$play->reset();
+				$undoOk[] = $ok && $play->getmUndone() === 0;
+			}
+			if ($undoOk === array(true, true, true)) {
+				echo " - [OK] undo returns to the state before each move SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] undo returns to the state before each move ". json_encode($undoOk). " FAILUR\n";
+			}
+
+			// *** TEST CASE 43 *** //
+			// 棋譜は毎回一度だけ通知する。終局後は戻せず、待ったを使った対局は戦績に数えない。
+			$allCnt++;
+			$events = array();
+			$play = $this->newPlay($events, 1, 0, 1, 0, 0, 6);
+			$got = array($this->eventsOf($events, "moves"));
+			foreach (array(array(1, 3), array(1, 3), array(1, 2)) as $move) {
+				$events = array();
+				$play->reversiPlay($move[0], $move[1]);
+				$got[] = $this->eventsOf($events, "moves");
+			}
+			$movesOk = $got === array(array(array("moves", "", 0)), array(array("moves", "1d2", 1)), array(array("moves", "1d2", 1)), array(array("moves", "1d2 2c2", 1)));
+			$ends = array();
+			foreach (array(0, 1) as $mode) {
+				$play = $this->newPlay($events, $mode, 2, 1, 0, 0);
+				$this->setBoardFromDiagram($play->getmReversi(), array_merge(array('.WBBBBBB'), array_fill(0, 7, 'BBBBBBBB')));
+				$play->setmUndone(1);
+				$play = unserialize(serialize($play));
+				$this->attachEvents($play, $events);
+				$events = array();
+				$play->reversiPlay(0, 0);
+				$dialogs = $this->eventsOf($events, "dlg");
+				$ends[] = array($this->eventsOf($events, "moves"), $this->eventsOf($events, "result"), end($dialogs));
+				$before = serialize($play);
+				$play->undo();
+				$movesOk = $movesOk && serialize($play) === $before;
+			}
+			$score = "プレイヤー1 = 64 プレイヤー2 = 0\n";
+			$movesOk = $movesOk && $ends === array(
+				array(array(array("moves", "1a1", 0)), array(array("result", 1, 0, 0)), array("dlg", "ゲーム終了", $score . "あなたの勝ちです。\n待ったを使ったので、戦績には数えません。")),
+				array(array(array("moves", "1a1", 0)), array(array("result", 1, 0, 0)), array("dlg", "ゲーム終了", $score . "プレイヤー1の勝ちです。"))
+			);
+			if ($movesOk) {
+				echo " - [OK] Moves and the result after an undo SUCCESS\n";
+				$curCnt++;
+			} else {
+				echo " - [Error] Moves and the result after an undo ". json_encode(array($got, $ends), JSON_UNESCAPED_UNICODE). " FAILUR\n";
+			}
+
 		}else{
 			echo " - [Error] Class Create FAILUR\n";
 		}
 		echo "**************************\n";
 		$result = "FAILUR";
+
 		if($curCnt == $allCnt) $result = "SUCCESS";
 		echo "[TestReversiPlay] End $curCnt / $allCnt ". $result. "\n\n";
 	}
+	/// 待ったの前後で比べる対局の状態
+	private function undoState($play)
+	{
+		$board = $play->getmReversi();
+		$ena = array();
+		foreach ($board->getmMasuSts() as $y => $row) {
+			foreach ($row as $x => $status) $ena[] = array($board->getMasuStsEna(1, $y, $x), $board->getMasuStsEna(2, $y, $x));
+		}
+		return array($board->getmMasuSts(), $play->getmCurColor(), $board->getHistoryCnt(), $ena);
+	}
+
 	private function newPlay(&$events, $mode, $type, $player, $assist, $anim, $size = 8, $play = NULL)
 	{
 		if ($play === NULL) {
@@ -879,6 +975,7 @@ class TestReversiPlay
 		$play->setWait(new Delegate());$play->getWait()->add(function($time)use(&$events){$events[]=array("wait",$time);});
 		$play->setLastMove(new Delegate());$play->getLastMove()->add(function($y,$x)use(&$events){$events[]=array("last",$y,$x);});
 		$play->setGameResult(new Delegate());$play->getGameResult()->add(function($winner,$player,$level)use(&$events){$events[]=array("result",$winner,$player,$level);});
+		$play->setMoves(new Delegate());$play->getMoves()->add(function($text,$canUndo)use(&$events){$events[]=array("moves",$text,$canUndo ? 1 : 0);});
 	}
 
 	/// 最後に置ける場所として描かれているマス
