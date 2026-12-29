@@ -91,6 +91,7 @@ class TestWholeGame
 		$controller = new ReversiWebController($session);
 		$screen = array();
 		$moveNo = 0;
+		$undoCount = 0;
 		$difference = '';
 		$setting = array('func' => 'setSetting', 'para' => array(
 			'mMode' => (string)$mode, 'mType' => (string)$type, 'mPlayer' => (string)$player,
@@ -132,6 +133,19 @@ class TestWholeGame
 			}
 			$difference = $this->checkState($play, $screen, $assist, $mode, $player, $events, true);
 			if ($difference !== '') return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, $difference));
+			if ($assist == 1 && $moveNo % 7 === 0 && $undoCount < 3 && $play->getmGameEndSts() == 0 && $play->movesToKeep() >= 0) {
+				$historyCnt = $play->getmReversi()->getHistoryCnt();
+				$undo = $controller->handle(array('func' => 'undo'));
+				$undoEvents = json_decode($undo['body'], true)['callbacks']['funcs'];
+				$undoScreen = array();
+				$this->applyEvents($undoEvents, $undoScreen);
+				$play = $session->load();
+				if ($play->getmReversi()->getHistoryCnt() >= $historyCnt) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'undo took nothing back'));
+				$difference = $this->checkState($play, $undoScreen, $assist, $mode, $player, $undoEvents, true);
+				if ($difference !== '') return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'undo ' . $difference));
+				$screen = $undoScreen;
+				$undoCount++;
+			}
 		}
 		if ($play->getmGameEndSts() == 0) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'game did not end within size*size moves'));
 		$storedEnded = serialize($play);
@@ -192,6 +206,17 @@ class TestWholeGame
 			if ($rev->getColorEna($play->getmCurColor()) != 0) return 'current color has no legal move';
 			if ($mode == 0 && $play->getmCurColor() != ($player == 1 ? 1 : 2)) return 'CPU turn is not player color';
 		}
+		$moveEvents = array_values(array_filter($events, function($event) { return $event['func'] === 'Moves'; }));
+		if (count($moveEvents) !== 1) return 'reply Moves count=' . count($moveEvents);
+		$lastMoveEvent = $moveEvents[count($moveEvents) - 1];
+		if ($lastMoveEvent['param2'] !== ($play->movesToKeep() >= 0 ? '1' : '')) return 'Moves undo flag differs';
+		$expectedMoves = array();
+		for ($i = 0; $i < $rev->getHistoryCnt(); $i++) {
+			$history = $rev->getHistory($i);
+			$point = $history->getPoint();
+			$expectedMoves[] = $history->getColor() . chr(ord('a') + $point->getx()) . ($point->gety() + 1);
+		}
+		if ($lastMoveEvent['param1'] !== implode(' ', $expectedMoves)) return 'Moves differs from history';
 		$lastMoves = array();
 		foreach ($events as $event) if ($event['func'] === 'LastMove') $lastMoves[] = array((int)$event['param1'], (int)$event['param2']);
 		if (count($lastMoves) === 0) return 'reply has no LastMove';
@@ -217,13 +242,13 @@ class TestWholeGame
 				if ($event['func'] === 'ViewMsgDlg' && $event['param1'] === 'ゲーム終了') {
 					$endDialogs++;
 					$dialogIndex = $index;
-					if ($event['param2'] !== "プレイヤー1 = $black プレイヤー2 = $white\n" . $this->winnerSuffix($play, $black, $white)) return 'game-end dialog score differs from screen';
+					if ($event['param2'] !== "プレイヤー1 = $black プレイヤー2 = $white\n" . $this->winnerSuffix($play, $black, $white) . ($play->getmUndone() != 0 && $mode == 0 ? "\n待ったを使ったので、戦績には数えません。" : '')) return 'game-end dialog score differs from screen';
 				}
 			}
 			if ($last !== NULL && $last !== "プレイヤー1 = $black プレイヤー2 = $white") return 'CurStsMsg differs from screen';
 			if ($ended && $endDialogs !== 1) return 'game end dialog count=' . $endDialogs;
 			if ($ended) {
-				$expectedPlayer = $mode == 0 ? $play->getmSetting()->getmPlayer() : 0;
+				$expectedPlayer = $play->getmUndone() != 0 ? 0 : ($mode == 0 ? $play->getmSetting()->getmPlayer() : 0);
 				$expectedLevel = $expectedPlayer == 0 ? 0 : $play->getmSetting()->getmType();
 				if ($results !== array(array($black == $white ? 0 : ($black > $white ? 1 : 2), $expectedPlayer, $expectedLevel))) return 'game result differs from screen or is not exactly once';
 				if ($resultIndex < 0 || $dialogIndex < 0 || $resultIndex >= $dialogIndex) return 'game result must precede game end dialog';

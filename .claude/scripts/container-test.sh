@@ -172,6 +172,9 @@ replay() {
   replay 'redraw' -d func=redraw
   replay 'resume same settings' -d func=resume -d 'para[mMode]=1' -d 'para[mAssist]=1' -d 'para[mMasuCnt]=6'
   replay 'resume different board size' -d func=resume -d 'para[mMode]=1' -d 'para[mAssist]=1' -d 'para[mMasuCnt]=8'
+  replay 'undo with nothing to undo' -d func=undo
+  replay 'legal move after resume' -d func=reversiPlay -d y=2 -d x=4
+  replay 'undo after a legal move' -d func=undo
 } >"$tmp/replies"
 if [ "${UPDATE_GOLDEN:-}" = 1 ]; then cp "$tmp/replies" "$golden"; echo 'note the recorded replies were rewritten'; fi
 if diff -u "$golden" "$tmp/replies"; then ok 'replies match the recorded ones'; else ng 'replies differ from the recorded ones'; fi

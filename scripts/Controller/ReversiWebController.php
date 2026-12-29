@@ -84,6 +84,12 @@ class ReversiWebController
 			$presenter = new ReversiJsonPresenter();
 			$interactor = new ReversiInteractor($play, $presenter);
 			$interactor->redraw();
+		} else if ($func === 'undo') {
+			$play = $this->_session->load();
+			if ($play === NULL) return $this->noGame();
+			$presenter = new ReversiJsonPresenter();
+			$interactor = new ReversiInteractor($play, $presenter);
+			$interactor->undo();
 		} else if ($func === 'reset') {
 			$play = $this->_session->load();
 			if ($play === NULL) {
