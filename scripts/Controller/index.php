@@ -14,6 +14,7 @@
 ///
 ////////////////////////////////////////////////////////////////////////////////
 
+require_once("RequestOrigin.php");
 require_once("ReversiSession.php");
 require_once("ReversiWebController.php");
 
@@ -23,6 +24,13 @@ ini_set("display_errors", "Off");
 // *** UTF-8 で統一する *** //
 mb_internal_encoding('UTF-8');
 mb_regex_encoding('UTF-8');
+
+if (RequestOrigin::isCrossSite($_SERVER)) {
+	http_response_code(403);
+	header("Content-Type: text/plain; charset=UTF-8");
+	echo "ほかのサイトからは操作できません。";
+	exit;
+}
 
 $session = new ReversiSession();
 $session->start();

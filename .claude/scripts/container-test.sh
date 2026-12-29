@@ -31,6 +31,7 @@ if [ "$ready" -ne 1 ]; then docker logs "$cid" >&2; ng 'the page does not answer
 
 api="$base/scripts/Controller/index.php"
 status() { curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -b "$tmp/jar" -c "$tmp/jar" "$@"; }
+header() { tr -d '\r' <"$tmp/head" | sed -n "s/^$1: //Ip"; }
 
 for path in / /manifest.json /js/markup.js /images/preview.png /js/func.js /css/bootstrap.min.css /css/theme/Cerulean/bootstrap.min.css; do
   if [ "$(status "$base$path")" = 200 ]; then ok "serves $path"; else ng "does not serve $path"; fi
@@ -65,9 +66,47 @@ for path in /README.md /Dockerfile /.git/config /CLAUDE.md /scripts/Test/Test.ph
   case "$code" in 403|404) ok "hides $path" ;; *) ng "$path answered $code" ;; esac
 done
 
+# Security headers apply to successful pages, replies, and errors.
+check_security_headers() {
+  local label=$1
+  for expected in 'X-Content-Type-Options: nosniff' 'Referrer-Policy: same-origin'; do
+    if tr -d '\r' <"$tmp/head" | grep -Fixq "$expected"; then ok "$label has $expected"; else ng "$label is missing $expected"; fi
+  done
+}
+status "$base/" >/dev/null
+check_security_headers 'page'
+status -d func=reset "$api" >/dev/null
+check_security_headers 'reply'
+status "$base/not-found" >/dev/null
+check_security_headers '404'
+
+# Forwarded HTTPS sets Secure while the local HTTP path leaves it off; php.ini attributes remain.
+rm -f "$tmp/jar"
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -c "$tmp/jar" -H 'X-Forwarded-Proto: https' -d func=reset "$api")
+cookie=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: PHPSESSID=[^;]*; //Ip')
+case "${cookie,,}" in *secure*httponly*samesite=lax*) ok 'HTTPS cookie keeps Secure, HttpOnly, and SameSite=Lax' ;; *) ng "HTTPS cookie attributes are '$cookie'" ;; esac
+rm -f "$tmp/jar"
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -c "$tmp/jar" -d func=reset "$api")
+cookie=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: PHPSESSID=[^;]*; //Ip')
+case "${cookie,,}" in *secure*) ng 'HTTP cookie unexpectedly has Secure' ;; *httponly*samesite=lax*) ok 'HTTP cookie omits Secure and keeps HttpOnly and SameSite=Lax' ;; *) ng "HTTP cookie attributes are '$cookie'" ;; esac
+
+# Cross-site requests are rejected before session creation.
+for spec in 'Sec-Fetch-Site: cross-site' 'Origin: https://foreign.example'; do
+  rm -f "$tmp/jar"
+  code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -H "$spec" -d func=setSetting -d 'para[mMasuCnt]=6' "$api")
+  if [ "$code" = 403 ] && ! grep -qi '^Set-Cookie:' "$tmp/head" && grep -q 'ほかのサイトからは操作できません。' "$tmp/body"; then ok "rejects $spec without a cookie"; else ng "$spec answered $code or created a cookie"; fi
+done
+for spec in 'Sec-Fetch-Site: same-origin' "Origin: $base"; do
+  code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -H "$spec" -d func=setSetting -d 'para[mMasuCnt]=6' "$api")
+  if [ "$code" = 200 ]; then ok "allows $spec"; else ng "$spec answered $code"; fi
+done
+for path in /scripts/Model/Reversi.php /scripts/Controller/ReversiSession.php; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "$base$path")
+  if [ "$code" = 403 ]; then ok "denies $path"; else ng "$path answered $code"; fi
+done
+
 # Page files keep their names across releases, so browsers must ask before reusing
 # one, and an unchanged file must not be sent again.
-header() { tr -d '\r' <"$tmp/head" | sed -n "s/^$1: //Ip"; }
 for path in / /js/func.js /css/style.css /fonts/glyphicons-halflings-regular.woff2; do
   for encoding in identity gzip; do
     status -H "Accept-Encoding: $encoding" "$base$path" >/dev/null

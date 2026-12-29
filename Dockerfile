@@ -17,6 +17,16 @@ RUN set -eux; \
 		echo 'MaxRequestWorkers 20'; \
 		echo '</IfModule>'; \
 		echo 'Header setifempty Cache-Control no-cache'; \
+		echo 'Header always set X-Content-Type-Options nosniff'; \
+		echo 'Header always set Referrer-Policy same-origin'; \
+		echo '<Directory /var/www/html/scripts>'; \
+		echo 'Require all denied'; \
+		echo '</Directory>'; \
+		echo '<Directory /var/www/html/scripts/Controller>'; \
+		echo '<Files "index.php">'; \
+		echo 'Require all granted'; \
+		echo '</Files>'; \
+		echo '</Directory>'; \
 		echo 'RequestHeader edit* If-None-Match -gzip\" \"'; \
 	} > /etc/apache2/conf-available/reversi.conf; \
 	a2enmod -q headers; \
