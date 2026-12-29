@@ -51,6 +51,13 @@ git add README.md
 run pass 'message containing -a is allowed' 'git commit -m "add all files"'
 run pass 'message containing -a flag is allowed' 'git commit -m "fix -a flag"'
 run pass 'attached message with a is allowed' 'git commit -mmessage'
+run block 'bash -c commit all is denied' "bash -c 'git commit -am x'"
+run block 'timeout commit all is denied' 'timeout 60 git commit -am x'
+run block 'substitution commit all is denied' 'out="$(git commit -am x)"'
+run block 'redirected commit all is denied' 'git commit -am x>/dev/null'
+run pass 'bash -c safe commit' "bash -c 'git commit -m x'"
+run pass 'commit text in echo is ignored' 'echo "git commit -am x"'
+run pass 'commit text in heredoc is ignored' $'cat <<\'EOF\'\ngit commit -am x\nEOF'
 run pass 'short attached message with a is allowed' 'git commit -m"message a"'
 run pass 'tracked path used as option value is allowed' 'git commit --author README.md -m x'
 run pass 'amend remains allowed' 'git commit --amend --no-edit'
@@ -124,10 +131,16 @@ git -C "$other" init -q
 printf 'x\n' > "$other/o.txt"
 git -C "$other" add o.txt
 run pass 'git -C into an unrelated repository' "git -C $other commit -am x"
+run pass 'git-dir commit in unrelated repository' "git --git-dir=$other/.git commit -am x"
+HOME="$other" run pass 'git -C with a home directory in an unrelated repository' 'git -C ~ commit -am x'
+run block 'commit here after a visit to an unrelated repository' "cd $other && cd \"\$OLDPWD\" && git commit -am x"
 run pass 'cd into an unrelated repository' "cd $other && git commit -am x"
 run pass 'path commit in an unrelated repository' "cd $other && git commit -m x o.txt"
 run block 'commit here after one in an unrelated repository' "git -C $other commit -am x; git commit -am x"
 rm -rf "$other"
+
+long_command="$(head -c 200001 /dev/zero | tr '\0' x); git commit -am x"
+run block 'commit after more than 200000 characters is denied' "$long_command"
 
 # --- empty index ---------------------------------------------------------
 git read-tree --empty
