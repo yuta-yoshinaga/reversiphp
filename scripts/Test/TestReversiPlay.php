@@ -492,7 +492,7 @@ class TestReversiPlay
 				echo " - [Error] fair and strong CPU chose ". json_encode($chosen). " FAILUR \n";
 			}
 
-			// 普通のCPUの手は、強いCPUに探索を入れる前 (82beb43) と 1 手も変わらない。
+			// 普通のCPUの手は、記録した10局と1手も変わらない。82beb43 からの違いは、角の隣の判断を直した2局だけ (#79)。
 			$allCnt++;
 			$record = "";
 			for ($seed = 0; $seed < 10; $seed++) {
@@ -514,7 +514,7 @@ class TestReversiPlay
 					$record .= $history->getColor(). $history->getPoint()->gety(). ",". $history->getPoint()->getx(). ";";
 				}
 			}
-			if (md5($record) === "52ce5aa92877d861fcfe74b992daeeac") {
+			if (md5($record) === "66a2810deca7d287f7c921f4fb15bb87") {
 				echo " - [OK] normal CPU plays as before SUCCESS\n";
 				$curCnt++;
 			} else {

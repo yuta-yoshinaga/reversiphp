@@ -435,20 +435,39 @@ class TestReversi
 				$check($name.'の解析は盤不変', $this->boardToDiagram($t) === $case[1], $case[1], $this->boardToDiagram($t));
 			}
 
-			// 角の隣 12 マス (四隅の縦・横・斜め) に置いた駒は、端まで自分の駒なら安全 (1)、相手の駒が続けば角を取られる (0)。
-			$corners = array(
-				array(0,1,0,2), array(1,0,2,0), array(1,1,2,2),
-				array(0,6,0,5), array(1,7,2,7), array(1,6,2,5),
-				array(7,1,7,2), array(6,0,5,0), array(6,1,5,2),
-				array(7,6,7,5), array(6,7,5,7), array(6,6,5,5)
-			);
-			foreach ($corners as $c) {
-				$t = $this->boardFromDiagram($this->emptyDiagram());
-				$t->setMasuStsForcibly($black, $c[0], $c[1]);
-				$safe = $t->checkEdge($black, $c[0], $c[1]);
-				$t->setMasuStsForcibly($white, $c[2], $c[3]);
-				$actual = array($safe, $t->checkEdge($black, $c[0], $c[1]));
-				$check("checkEdge($c[0],$c[1])", $actual === array(1, 0), array(1, 0), $actual);
+			// 角隣の安全判定を、盤サイズ・色・鏡像ごとに照合する。
+			$edgeSquares = array(array(0,1), array(1,0), array(1,1));
+			$mirrors = array(array(0,0), array(1,0), array(0,1), array(1,1));
+			$patterns = array(array('far-own', 1), array('far-opponent', 0), array('far-empty', 1));
+			foreach (array(6, 8) as $size) {
+				foreach (array($black, $white) as $color) {
+					$opponent = $color === $black ? $white : $black;
+					foreach ($edgeSquares as $edge) {
+						$dy = $edge[0] === 0 ? 0 : 1;
+						$dx = $edge[1] === 0 ? 0 : 1;
+						foreach ($patterns as $pattern) {
+							foreach ($mirrors as $mirror) {
+								$t = new Reversi($size, 20);
+								$t->reset();
+								for ($step = 0; $step < $size - 1; $step++) {
+									$lineY = $edge[0] + ($dy * $step);
+									$lineX = $edge[1] + ($dx * $step);
+									$stone = $color;
+									if ($step === $size - 2 && $pattern[0] === 'far-opponent') $stone = $opponent;
+									if ($step === $size - 2 && $pattern[0] === 'far-empty') $stone = $none;
+									$mirrorY = $mirror[1] ? $size - 1 - $lineY : $lineY;
+									$mirrorX = $mirror[0] ? $size - 1 - $lineX : $lineX;
+									$t->setMasuStsForcibly($stone, $mirrorY, $mirrorX);
+								}
+								$checkY = $mirror[1] ? $size - 1 - $edge[0] : $edge[0];
+								$checkX = $mirror[0] ? $size - 1 - $edge[1] : $edge[1];
+								$name = 'checkEdge '.$size.' '.$pattern[0].' '.$checkY.','.$checkX.' '.$color;
+								$actual = $t->checkEdge($color, $checkY, $checkX);
+								$check($name, $actual === $pattern[1], $pattern[1], $actual);
+							}
+						}
+					}
+				}
 			}
 
 			// 違法手 (駒のあるマス、裏返せないマス) は -1 を返し、盤と履歴を変えない。
