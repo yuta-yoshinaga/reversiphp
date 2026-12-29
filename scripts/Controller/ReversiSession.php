@@ -31,6 +31,11 @@ class ReversiSession
 	public function start()
 	{
 		if (!isset($_SESSION)) {
+			$cookieParams = session_get_cookie_params();
+			$https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower($_SERVER['HTTPS']) !== 'off';
+			$forwardedHttps = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+			$cookieParams['secure'] = $https || $forwardedHttps;
+			session_set_cookie_params($cookieParams);
 			session_start();
 		}
 	}
