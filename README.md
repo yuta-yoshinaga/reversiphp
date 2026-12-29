@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversiphp)](https://github.com/yuta-yoshinaga/reversiphp/releases/latest)
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、PHP で書いたサーバーが行います。
 
@@ -96,6 +97,8 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 |---|---|
 | `develop` | [開発環境](https://reversiphp-dev.onrender.com/) |
 | `master` | [本番環境](https://reversiphp.onrender.com/) |
+
+`master` に反映すると、タグと [Release](https://github.com/yuta-yoshinaga/reversiphp/releases) が自動で作られます。
 
 ## ライセンス
 
