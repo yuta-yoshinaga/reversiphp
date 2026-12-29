@@ -28,6 +28,7 @@ class ReversiPlay
 {
 	// 1 手で調べるマス数の上限。時間でなく作業量で数えるので、どの環境でも同じ手になる。
 	private const CPU_SEARCH_BUDGET = 100000;
+	private const FAIR_BUDGET_PER_SQUARE = 100;
 	// #region メンバ変数
 	private $_mReversi;										//!< リバーシクラス
 	private $_mSetting;										//!< リバーシ設定クラス
@@ -527,6 +528,8 @@ class ReversiPlay
 				// *** CPU対戦 *** //
 				if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_HARD) {
 					$cpuPos = $this->searchCpuMove($color, $move);
+				} else if ($this->_mSetting->getmType() == ReversiConst::$DEF_TYPE_FAIR) {
+					$cpuPos = $this->searchCpuMove($color, $move, $this->levelBudget($move, $this->_mSetting->getmMasuCnt()));
 				} else {
 					$pCnt = $this->_mReversi->getPointCnt($color);
 					$pInfo = $this->_mReversi->getPoint($color, rand(0,$pCnt - 1));
@@ -679,13 +682,25 @@ class ReversiPlay
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
+	///	@brief			やや強い CPU の探索予算を取得
+	///	@fn				levelBudget($move, $size)
+	///	@param[in]		$move		探索手数
+	///	@param[in]		$size		盤面サイズ
+	///	@return		探索予算
+	////////////////////////////////////////////////////////////////////////////////
+	private function levelBudget($move, $size)
+	{
+		return min($this->cpuBudget($move), self::FAIR_BUDGET_PER_SQUARE * $size * $size);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			CPU の最善手を探索
 	///	@fn				searchCpuMove($color, $move)
 	///	@param[in]		$color		CPU 色
 	///	@param[in]		$move		探索手数
 	///	@return			着手座標 [y, x] または NULL
 	////////////////////////////////////////////////////////////////////////////////
-	private function searchCpuMove($color, $move)
+	private function searchCpuMove($color, $move, $budget = NULL)
 	{
 		$moves = array();
 		$size = $this->_mSetting->getmMasuCnt();
@@ -699,7 +714,7 @@ class ReversiPlay
 		if (count($moves) == 0) {
 			return NULL;
 		}
-		$search = new ReversiSearch($this->_mReversi->getmMasuSts(), $size, $this->cpuBudget($move));
+		$search = new ReversiSearch($this->_mReversi->getmMasuSts(), $size, $budget === NULL ? $this->cpuBudget($move) : $budget);
 		$best = $search->best($moves, $color);
 		return $moves[$best[rand(0, count($best) - 1)]];
 	}

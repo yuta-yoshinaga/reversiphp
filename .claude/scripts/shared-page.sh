@@ -43,7 +43,7 @@ python3 -I - "$source_root/index.html" "$temp/index.html" <<'PY'
 import pathlib, sys
 source = pathlib.Path(sys.argv[1]).read_bytes()
 replacements = (
-    (b"        Reversi.start('#reversi');", b"        Reversi.start('#reversi', { url: './scripts/Controller/index.php', para: 'fields', storage: 'php', dialect: 'legacy', features: ['resume', 'redraw', 'undo', 'Moves', 'GameResult'] });"),
+    (b"        Reversi.start('#reversi');", b"        Reversi.start('#reversi', { url: './scripts/Controller/index.php', para: 'fields', storage: 'php', dialect: 'legacy', features: ['resume', 'redraw', 'undo', 'Moves', 'GameResult', 'Type3'] });"),
     (b'    <meta property="og:image" content="https://reversigo.onrender.com/images/preview.png">', b'    <meta property="og:image" content="https://reversiphp.onrender.com/images/preview.png">'),
 )
 lines = source.splitlines(keepends=True)

@@ -11,7 +11,7 @@
 
 ## できること
 
-- CPU との対戦（弱い・普通・強い、先手か後手を選択）と、1 台での二人対戦
+- CPU との対戦（弱い・普通・やや強い・強い、先手か後手を選択）と、1 台での二人対戦
 - 6×6 から 16×16 までの盤
 - 置ける場所と、裏返せる石の数の表示（アシストモード）
 - キーボードでの操作。盤の上では矢印キーで動き、Enter で石を置きます
@@ -30,6 +30,7 @@
 |---|---|
 | 弱い | 置ける場所からランダムに選びます |
 | 普通 | 角を優先し、角の隣をなるべく避けます |
+| やや強い | 先の手まで読みますが、強いほど深くは読みません |
 | 強い | 先の手まで読んで選びます |
 
 ## 動かし方
@@ -64,7 +65,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 | `scripts/Controller/index.php` | リクエストの入口 |
 | `scripts/Controller/` のほかのファイル | リクエストの解釈、対局の操作、JSON への変換、セッションの保存 |
 | `scripts/Model/ReversiPlay.php` | 対局の進行と CPU |
-| `scripts/Model/ReversiSearch.php` | 「強い」CPU の先読み |
+| `scripts/Model/ReversiSearch.php` | 「やや強い」「強い」CPU の先読み |
 | `scripts/Model/Reversi.php` | 盤とルール |
 | `scripts/Test/` | テスト |
 
