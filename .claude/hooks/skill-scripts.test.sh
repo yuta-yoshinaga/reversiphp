@@ -74,16 +74,20 @@ if [ "$(cat "$TMP/twice.php")" = 'ORIGINAL ORIGINAL' ]; then echo 'ok - duplicat
 cat > "$TMP/error-probe" <<'PROBE'
 #!/usr/bin/env bash
 if grep -q MUTATED "$1"; then
-  for ((i=0; i<${ERROR_LINES:-0}; i++)); do echo ' - [Error] case failed'; done
+  echo "Tests: 27, Assertions: 100${ERRORS:+, Errors: $ERRORS}${FAILURES:+, Failures: $FAILURES}, Warnings: 9."
   exit 1
 fi
 exit 0
 PROBE
 chmod +x "$TMP/error-probe"
-check 'three errors stay below warning threshold' 0 bash "$mutate" "$TMP/sample.php" ORIGINAL MUTATED -- env ERROR_LINES=3 bash "$TMP/error-probe" "$TMP/sample.php"
+check 'three PHPUnit errors stay below warning threshold' 0 bash "$mutate" "$TMP/sample.php" ORIGINAL MUTATED -- env ERRORS=3 bash "$TMP/error-probe" "$TMP/sample.php"
 grep -Fq 'WARNING:' "$TMP/case.out" && { echo 'FAIL - warning emitted for three errors'; FAIL=$((FAIL+1)); } || { echo 'ok - no warning for three errors'; PASS=$((PASS+1)); }
-check 'four errors trigger warning threshold' 0 bash "$mutate" "$TMP/sample.php" ORIGINAL MUTATED -- env ERROR_LINES=4 bash "$TMP/error-probe" "$TMP/sample.php"
+check 'two errors and two failures trigger warning threshold' 0 bash "$mutate" "$TMP/sample.php" ORIGINAL MUTATED -- env ERRORS=2 FAILURES=2 bash "$TMP/error-probe" "$TMP/sample.php"
 grep -Fq 'WARNING: mutation caused 4 test case failures' "$TMP/case.out" && { echo 'ok - warning emitted for four errors'; PASS=$((PASS+1)); } || { echo 'FAIL - warning missing for four errors'; FAIL=$((FAIL+1)); }
+check 'failures without errors are counted' 0 bash "$mutate" "$TMP/sample.php" ORIGINAL MUTATED -- env FAILURES=5 bash "$TMP/error-probe" "$TMP/sample.php"
+grep -Fq 'WARNING: mutation caused 5 test case failures' "$TMP/case.out" && { echo 'ok - warning counts failures alone'; PASS=$((PASS+1)); } || { echo 'FAIL - failures alone are not counted'; FAIL=$((FAIL+1)); }
+check 'missing PHPUnit summary counts as zero' 0 bash "$mutate" "$TMP/sample.php" ORIGINAL MUTATED -- env -u ERRORS -u FAILURES bash -c 'if grep -q MUTATED "$1"; then echo "there is no summary"; exit 1; fi' _ "$TMP/sample.php"
+grep -Fq 'WARNING:' "$TMP/case.out" && { echo 'FAIL - warning emitted without summary'; FAIL=$((FAIL+1)); } || { echo 'ok - no warning without summary'; PASS=$((PASS+1)); }
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

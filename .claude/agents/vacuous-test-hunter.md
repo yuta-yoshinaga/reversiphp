@@ -13,10 +13,10 @@ For every test in scope: **if I broke the behavior this test claims to cover, wo
 
 ## Scope
 
-Default to changed tests under `scripts/Test/TestReversi*.php`:
+Default to changed tests under `scripts/Test/*Test.php`:
 
 ```bash
-git diff --name-only develop...HEAD -- scripts/Test | grep -E '^scripts/Test/TestReversi.*\.php$'
+git diff --name-only develop...HEAD -- scripts/Test | grep -E '^scripts/Test/.*Test\.php$'
 git diff develop...HEAD -- scripts/Test
 ```
 
@@ -26,11 +26,11 @@ If the caller names files or a package, use that instead. Read the implementatio
 
 ### 1. Failure messages without expected values
 
-Some tests print a generic `[Error]` message when a condition is wrong. This still fails the case, but hides actual and expected values and makes regressions harder to diagnose. Recommend an assertion message with both values; do not call it vacuous unless a concrete broken implementation can pass the condition.
+`assertTrue($a === $b)` or one assertion over several `&&` conditions still fails when wrong, but hides actual and expected values and makes regressions harder to diagnose. Recommend a separate `assertSame` for each value; do not call it vacuous unless a concrete broken implementation can pass the condition.
 
 ### 2. Nil-only getters
 
-A getter test that only checks `getter() != NULL` can miss a wrong but non-null value. For example, the getter checks in `TestReversi.php` accept a different initialized board or history object. Check whether identity or a meaningful field value is asserted.
+An `assertNotNull()` alone can miss a wrong but non-null value. Require the expected identity or meaningful field value.
 
 ### 3. Negative-only assertions
 
@@ -54,13 +54,17 @@ A loop over discovered cases can execute zero assertions. Require a floor assert
 
 ### 8. Assertions on the test's own arithmetic
 
-A test that computes its expected value using the same arithmetic as production can prove only that both calculations agree. Prefer a literal expected value.
+A test that reads its expected value from the same application constant it checks will pass when that constant is wrong. Use a literal expected value.
 
-### 9. Zero-work comparisons
+### 9. Loops that do no work
 
-`TestReversi.php` TEST CASE 43 calls `AnalysisReversi(1,1)`, then sets both `$execCnt` and `$cmpCnt` to zero and compares them. It always reports success, even if analysis is broken. A mutation that makes `AnalysisReversi` return immediately remains undetected; require assertions on meaningful resulting state.
+A loop that runs zero times can leave the test green without checking any case. Assert that the input collection is nonempty before the loop.
 
-### 10. Randomized Reversi behavior
+### 10. Setters that repeat the current value
+
+A setter test that assigns the value already present can pass when the setter does nothing. Change the value, then assert the new value.
+
+### 11. Randomized Reversi behavior
 
 CPU move selection in `scripts/Model/ReversiPlay.php` uses `rand`. Tests should assert valid game behavior without relying on one random CPU hand or one selected move. A test that passes only for the current random choice is flaky, and one that checks only that some move exists may miss incorrect move selection.
 
