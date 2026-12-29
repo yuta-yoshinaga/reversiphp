@@ -17,19 +17,32 @@ require_once("ReversiConst.php");
 ////////////////////////////////////////////////////////////////////////////////
 class ReversiSearch
 {
+	/// @brief 探索で最小値として使う評価値
 	private const NEGATIVE_INFINITY = -1073741824;
+	/// @brief 終局時の石数差に掛ける評価値
 	private const STONE_SCORE = 100000;
+	/// @brief 合法手数差に掛ける評価係数
 	private const MOBILITY_WEIGHT = 6;
+	/// @brief 辺のマスの評価値（角が埋まったあとは、その隣のマスにも使う）
 	private const CORNER_ADJACENT_VALUE = 8;
 
+	/// @brief 探索盤面を保持する配列
 	private $_board;
+	/// @brief 盤面の一辺のマス数
 	private $_size;
+	/// @brief 評価順に並べた盤上マス情報
 	private $_squares;
+	/// @brief 探索中に反転した石の位置履歴
 	private $_flipped;
+	/// @brief 調べるマス数の上限
 	private $_budget;
+	/// @brief これまでに調べたマス数
 	private $_spent;
+	/// @brief 探索予算を使い切ったかどうか
 	private $_exhausted;
+	/// @brief 探索する深さの上限
 	private $_maxDepth;
+	/// @brief 隣接マスを示す八方向の添字差
 	private $_directions;
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -39,7 +52,6 @@ class ReversiSearch
 	///	@param[in]		$size			盤の大きさ
 	///	@param[in]		$budget			探索予算
 	///	@param[in]		$maxDepth		探索深さ上限 (0 で終局まで)
-	///	@return			ありません
 	///
 	////////////////////////////////////////////////////////////////////////////////
 	public function __construct($board, $size, $budget, $maxDepth = 0)

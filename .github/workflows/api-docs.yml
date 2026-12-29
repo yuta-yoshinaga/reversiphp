@@ -36,12 +36,15 @@ jobs:
       - name: Generate API Docs
         working-directory: Doxygen
         run: |
+          # A missing description is a warning, and WARN_AS_ERROR makes it fail here.
           doxygen Doxyfile.doxy
-          # Doxygen returns 0 for warnings, so verify the required output explicitly.
+          # An empty input gives no warning, so check that the pages are there.
           test -s ../_site/index.html
           test -s ../_site/class_reversi.html
           test -s ../_site/class_reversi_play.html
           compgen -G '../_site/*_cgraph.png' >/dev/null
+          # Test classes are not part of the API.
+          if compgen -G '../_site/class_test_*'; then exit 1; fi
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
