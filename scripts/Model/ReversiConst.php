@@ -48,6 +48,10 @@ class ReversiConst
 	public static $DEF_GAME_SPD_MID_VAL2 = 500;									//!< ゲームスピード 普通
 	public static $DEF_GAME_SPD_SLOW_VAL2 = 1000;								//!< ゲームスピード 遅い
 
+	public static $DEF_GAME_SPD_FAST_END = 1000;								//!< 終了アニメーションの長さの上限(msec) 早い
+	public static $DEF_GAME_SPD_MID_END = 3000;									//!< 終了アニメーションの長さの上限(msec) 普通
+	public static $DEF_GAME_SPD_SLOW_END = 6000;								//!< 終了アニメーションの長さの上限(msec) 遅い
+
 	public static $DEF_END_ANIM_OFF = 0;										//!< 終了アニメーション OFF
 	public static $DEF_END_ANIM_ON = 1;											//!< 終了アニメーション ON
 

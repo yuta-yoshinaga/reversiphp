@@ -132,7 +132,7 @@ class TestGameCookie
 		$setting = $play->getmSetting();
 		return array($board->getmMasuSts(), $legal, $history, $play->getmCurColor(), $play->getmUndone(), $play->getmPlayLock(), $play->getmGameEndSts(),
 			$play->canContinue($setting), $setting->getmMode(), $setting->getmType(), $setting->getmPlayer(), $setting->getmAssist(), $setting->getmGameSpd(),
-			$setting->getmEndAnim(), $setting->getmMasuCnt(), $setting->getmPlayDrawInterVal(), $setting->getmPlayCpuInterVal());
+			$setting->getmEndAnim(), $setting->getmMasuCnt(), $setting->getmPlayDrawInterVal(), $setting->getmPlayCpuInterVal(), $setting->getmEndDrawInterVal());
 	}
 
 	/// 同じ乱数で三手続けた後の状態

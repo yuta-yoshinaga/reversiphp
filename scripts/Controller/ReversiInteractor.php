@@ -126,10 +126,10 @@ class ReversiInteractor
 		$this->_reversiPlay->reversiPlay($y, $x);
 	}
 
-	/// @brief 設定が同じ場合は対局を続ける
+	/// @brief 対局を続けられる場合は設定だけ変え、それ以外は新しい対局を始める
 	public function resume(ReversiSetting $setting)
 	{
-		if ($this->_reversiPlay->canContinue($setting)) $this->_reversiPlay->redraw();
+		if ($this->_reversiPlay->canContinue($setting)) $this->_reversiPlay->continueWith($setting);
 		else $this->setSetting($setting);
 	}
 
