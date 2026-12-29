@@ -82,12 +82,13 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 
 | コマンド | 内容 |
 |---|---|
+| `bash .claude/scripts/composer.sh install` | PHPUnit のインストール（初回のみ） |
 | `bash .claude/scripts/run-tests.sh` | テスト |
 | `bash .claude/scripts/lint.sh` | PHP の構文チェック |
 | `bash .claude/scripts/shared-page.sh check` | reversigo から取り込んだ画面の確認 |
 | `bash .claude/scripts/container-test.sh` | コンテナの動作確認（Docker が必要） |
 
-テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
+最初に一度 `bash .claude/scripts/composer.sh install` を実行してください。PHP と Composer がない環境では、先に `docker pull composer:2` が必要です。テストと構文チェックは、PHP がなければ Docker で動きます。その場合は、先に `docker pull php:8.5-cli-alpine` を実行してください。
 
 画面は [reversigo](https://github.com/yuta-yoshinaga/reversigo) のコピーです。修正は reversigo で行います。新しい版は週 1 回自動で Pull Request になり、人がマージします。詳しくは [CLAUDE.md](CLAUDE.md) を見てください。
 

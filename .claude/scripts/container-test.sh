@@ -61,7 +61,7 @@ while IFS= read -r path; do
   if [ "$(status "$base$path")" = 200 ]; then ok "page asset $path"; else ng "page asset $path is unavailable"; fi
 done < "$tmp/page-assets"
 [ -s "$tmp/page-assets" ] || ng 'the page names no assets'
-for path in /README.md /Dockerfile /.git/config /CLAUDE.md /scripts/Test/Test.php /js/ /css/; do
+for path in /README.md /Dockerfile /.git/config /CLAUDE.md /scripts/Test/Test.php /js/ /css/ /composer.json /composer.lock /phpunit.xml /vendor/autoload.php; do
   code=$(status "$base$path")
   case "$code" in 403|404) ok "hides $path" ;; *) ng "$path answered $code" ;; esac
 done
