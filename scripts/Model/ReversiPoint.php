@@ -27,17 +27,20 @@ class ReversiPoint
 	// #endregion
 
 	// #region プロパティ
+	/// @brief X 座標を返す
 	public function getx(){ return $this->_x; }
+	/// @brief X 座標を設定する
 	public function setx($_x){ $this->_x = $_x; }
 
+	/// @brief Y 座標を返す
 	public function gety(){ return $this->_y; }
+	/// @brief Y 座標を設定する
 	public function sety($_y){ $this->_y = $_y; }
 	// #endregion
 
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				__construct()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
@@ -51,7 +54,6 @@ class ReversiPoint
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			デストラクタ
 	///	@fn				__destruct()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
