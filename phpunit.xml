@@ -10,7 +10,6 @@
   <testsuites>
     <testsuite name="reversiphp">
       <directory suffix="Test.php">scripts/Test</directory>
-      <exclude>scripts/Test/Test.php</exclude>
     </testsuite>
   </testsuites>
   <source>

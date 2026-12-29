@@ -1,23 +1,18 @@
 <?php
 
 ////////////////////////////////////////////////////////////////////////////////
-///	@file			TestLayers.php
+///	@file			LayersTest.php
 ///	@brief			依存の向きのテスト実装ファイル
-///	@author			Yuta Yoshinaga
-///	@date			2026.12.28
-///
-/// Copyright (c) 2026 Yuta Yoshinaga.
-///
-/// This software is released under the MIT License. See LICENSE.
-///
 ////////////////////////////////////////////////////////////////////////////////
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
 ////////////////////////////////////////////////////////////////////////////////
-///	@class		TestLayers
-///	@brief		ルールと対局の操作が HTTP やセッションに触れないことを確かめる
-///
+///	@class			LayersTest
+///	@brief			ルールと対局の操作が HTTP やセッションに触れないことを確かめる
 ////////////////////////////////////////////////////////////////////////////////
-class TestLayers
+final class LayersTest extends TestCase
 {
 	private const SUPERGLOBALS = array('$_SESSION', '$_POST', '$_GET', '$_REQUEST', '$_COOKIE', '$_SERVER', '$_FILES', '$_ENV', '$GLOBALS');
 	private const HTTP_FUNCTIONS = array('header', 'http_response_code', 'setcookie', 'setrawcookie');
@@ -45,74 +40,58 @@ class TestLayers
 		'RequestOrigin.php' => array('ReversiSession', 'ReversiWebController', 'ReversiInteractor', 'ReversiJsonPresenter', 'ReversiOutput'),
 	);
 
-	private $_allCnt = 0;
-	private $_curCnt = 0;
-
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			テスト実行
-	///	@fn				test_run()
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.28
-	///
-	////////////////////////////////////////////////////////////////////////////////
-	public function test_run()
+	/// 検査用の入力例を返す。
+	public static function ruleCases(): array
 	{
-		$this->_allCnt = 0;
-		$this->_curCnt = 0;
-		echo "[TestLayers] Start\n";
-		$this->testRules();
-		$this->testSources();
-		echo "**************************\n";
-		$result = ($this->_allCnt === $this->_curCnt) ? "SUCCESS" : "FAILUR";
-		echo "[TestLayers] End $this->_curCnt / $this->_allCnt $result\n\n";
-	}
-
-	/// 検査そのものが違反を見つけることを確かめる。
-	private function testRules()
-	{
-		$samples = array(
-			'superglobal' => array('$x = $_POST["a"];', '$_POST'),
-			'superglobal in a string' => array('$x = "a {$_GET["b"]}";', '$_GET'),
-			'global statement' => array('function f() { global $x; }', 'global'),
-			'echo' => array('echo 1;', 'echo'),
-			'print' => array('print 1;', 'print'),
-			'exit' => array('exit;', 'exit'),
-			'text outside PHP' => array('?>text', 'inline text'),
-			'header call' => array('header("A: b");', 'header()'),
-			'header call in upper case' => array('HEADER ("A: b");', 'header()'),
-			'session call' => array('session_start();', 'session_start()'),
+		return array(
+			'superglobal' => array('outside', '<?php $x = $_POST["a"];', array('$_POST')),
+			'superglobal in a string' => array('outside', '<?php $x = "a {$_GET["b"]}";', array('$_GET')),
+			'global statement' => array('outside', '<?php function f() { global $x; }', array('global')),
+			'echo' => array('outside', '<?php echo 1;', array('echo')),
+			'print' => array('outside', '<?php print 1;', array('print')),
+			'exit' => array('outside', '<?php exit;', array('exit')),
+			'text outside PHP' => array('outside', '<?php ?>text', array('inline text')),
+			'header call' => array('outside', '<?php header("A: b");', array('header()')),
+			'header call in upper case' => array('outside', '<?php HEADER ("A: b");', array('header()')),
+			'session call' => array('outside', '<?php session_start();', array('session_start()')),
+			'ignores comments, strings and methods' => array('outside', "<?php // \$_POST echo header()\n\$x = 'echo header() \$_SESSION'; \$y->header(1); \$header = 2;\n?>\n", array()),
+			'finds require' => array('requires', '<?php require_once("../a.php"); include "b.php"; // require "c.php"', array('../a.php', 'b.php')),
+			'finds a computed require' => array('requires', '<?php require_once(__DIR__ . "/a.php");', array('(computed)')),
+			'finds a class name' => array('names', '<?php $x = new ReversiSession(); // ReversiOutput', array('ReversiSession')),
 		);
-		foreach ($samples as $name => $sample) {
-			$this->check("finds $name", array($sample[1]), $this->findOutsideAccess("<?php " . $sample[0]));
-		}
-		$clean = "<?php // \$_POST echo header()\n\$x = 'echo header() \$_SESSION'; \$y->header(1); \$header = 2;\n?>\n";
-		$this->check('ignores comments, strings and methods', array(), $this->findOutsideAccess($clean));
-
-		$this->check('finds require', array('../a.php', 'b.php'), $this->findRequires('<?php require_once("../a.php"); include "b.php"; // require "c.php"'));
-		$this->check('finds a computed require', array('(computed)'), $this->findRequires('<?php require_once(__DIR__ . "/a.php");'));
-		$this->check('finds a class name', array('ReversiSession'), $this->findNames('<?php $x = new ReversiSession(); // ReversiOutput', array('ReversiSession', 'ReversiOutput')));
 	}
 
-	/// 実際のファイルを検査する。
-	private function testSources()
+	/// 検査規則が各入力例を期待どおり判定することを確認する。
+	#[DataProvider('ruleCases')]
+	public function testRules(string $kind, string $source, array $expected): void
+	{
+		if ($kind === 'outside') {
+			self::assertSame($expected, $this->findOutsideAccess($source));
+		} else if ($kind === 'requires') {
+			self::assertSame($expected, $this->findRequires($source));
+		} else {
+			self::assertSame($expected, $this->findNames($source, array('ReversiSession', 'ReversiOutput')));
+		}
+	}
+
+	/// 実際の Model と Controller の依存関係を確認する。
+	public function testSources(): void
 	{
 		$models = $this->readSources('../Model/');
 		$controllers = $this->readSources('../Controller/');
-		$this->check('reads the game rules', true, isset($models['Reversi.php'], $models['ReversiPlay.php']));
-		$this->check('knows every controller file', $this->sorted(array_keys(self::CONTROLLER_REQUIRES)), $this->sorted(array_keys($controllers)));
+		self::assertSame(true, isset($models['Reversi.php'], $models['ReversiPlay.php']));
+		self::assertSame($this->sorted(array_keys(self::CONTROLLER_REQUIRES)), $this->sorted(array_keys($controllers)));
 
 		foreach ($models as $file => $source) {
-			$outside = array_values(array_diff($this->findRequires($source), array_keys($models)));
-			$this->check("Model/$file reads only other models", array(), $outside);
-			$this->check("Model/$file has no outside access", array(), $this->findOutsideAccess($source));
-			$this->check("Model/$file does not know the controller", array(), $this->findNames($source, self::FORBIDDEN_NAMES['Model']));
+			self::assertSame(array(), array_values(array_diff($this->findRequires($source), array_keys($models))), "Model/$file reads only other models");
+			self::assertSame(array(), $this->findOutsideAccess($source), "Model/$file has no outside access");
+			self::assertSame(array(), $this->findNames($source, self::FORBIDDEN_NAMES['Model']), "Model/$file does not know the controller");
 		}
 		foreach ($controllers as $file => $source) {
 			$allowed = isset(self::CONTROLLER_REQUIRES[$file]) ? self::CONTROLLER_REQUIRES[$file] : array();
-			$this->check("Controller/$file reads the expected files", $this->sorted($allowed), $this->sorted($this->findRequires($source)));
+			self::assertSame($this->sorted($allowed), $this->sorted($this->findRequires($source)), "Controller/$file reads the expected files");
 			if (isset(self::FORBIDDEN_NAMES[$file])) {
-				$this->check("Controller/$file does not know the outer classes", array(), $this->findNames($source, self::FORBIDDEN_NAMES[$file]));
+				self::assertSame(array(), $this->findNames($source, self::FORBIDDEN_NAMES[$file]), "Controller/$file does not know the outer classes");
 			}
 			if ($file === 'index.php') {
 				$expected = array('$_POST', '$_SERVER', 'echo', 'exit', 'header()', 'http_response_code()');
@@ -121,12 +100,12 @@ class TestLayers
 			} else {
 				$expected = array();
 			}
-			$this->check("Controller/$file has only the expected outside access", $expected, $this->findOutsideAccess($source));
+			self::assertSame($expected, $this->findOutsideAccess($source), "Controller/$file has only the expected outside access");
 		}
 	}
 
 	/// HTTP、セッション、出力に触れている箇所を、重複なしの名前順で返す。
-	private function findOutsideAccess($source)
+	private function findOutsideAccess($source): array
 	{
 		$found = array();
 		$tokens = $this->codeTokens($source);
@@ -155,7 +134,7 @@ class TestLayers
 	}
 
 	/// 関数の呼び出しか。メソッドの呼び出しと関数の定義は含めない。
-	private function isFunctionCall($tokens, $i)
+	private function isFunctionCall($tokens, $i): bool
 	{
 		if (!in_array($tokens[$i][0], array(T_STRING, T_NAME_FULLY_QUALIFIED), true)) return false;
 		if (!isset($tokens[$i + 1]) || $tokens[$i + 1][1] !== '(') return false;
@@ -164,7 +143,7 @@ class TestLayers
 	}
 
 	/// 読み込んでいるファイルを返す。文字列だけで書かれていなければ (computed) とする。
-	private function findRequires($source)
+	private function findRequires($source): array
 	{
 		$found = array();
 		$tokens = $this->codeTokens($source);
@@ -181,7 +160,7 @@ class TestLayers
 	}
 
 	/// ソースに出てくるクラス名のうち、$names にあるものを返す。
-	private function findNames($source, $names)
+	private function findNames($source, $names): array
 	{
 		$found = array();
 		foreach ($this->codeTokens($source) as $token) {
@@ -192,7 +171,7 @@ class TestLayers
 	}
 
 	/// コメントと空白を除いたトークンを、すべて array(種類, 文字列) にして返す。
-	private function codeTokens($source)
+	private function codeTokens($source): array
 	{
 		$tokens = array();
 		foreach (token_get_all($source) as $token) {
@@ -206,7 +185,7 @@ class TestLayers
 	}
 
 	/// フォルダの PHP ファイルを、ファイル名 => ソース で返す。
-	private function readSources($dir)
+	private function readSources($dir): array
 	{
 		$sources = array();
 		foreach (glob($dir . '*.php') as $path) {
@@ -216,23 +195,9 @@ class TestLayers
 	}
 
 	/// 並べ替えた配列を返す。
-	private function sorted($values)
+	private function sorted($values): array
 	{
 		sort($values);
 		return $values;
 	}
-
-	/// 結果を記録する。
-	private function check($name, $expected, $actual)
-	{
-		$this->_allCnt++;
-		if ($expected === $actual) {
-			$this->_curCnt++;
-			echo " - [OK] $name SUCCESS\n";
-		} else {
-			echo " - [Error] $name expected " . json_encode($expected) . " got " . json_encode($actual) . " FAILUR\n";
-		}
-	}
 }
-
-?>
