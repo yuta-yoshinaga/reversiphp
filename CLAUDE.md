@@ -24,7 +24,7 @@ docker pull php:8.5-cli-alpine
 
 Use `.claude/scripts/php.sh` as the PHP entry point. It uses host PHP when present, otherwise the already available `php:8.5-cli-alpine` Docker image. It never pulls automatically; install that image with `docker pull php:8.5-cli-alpine`. If neither PHP nor the image is available, it exits 127. The host PHP version is not fixed by the project.
 
-Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 10). Do not update the tracked, old `scripts/Test/result.txt`.
+Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 11). Do not update the tracked, old `scripts/Test/result.txt`.
 
 Available Make targets are `test`, `lint`, `hooks-test`, `check`, `shared-page`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. Helper scripts run Python with `python3 -I` so that files in the current directory are not imported. All cases pass on PHP 8.4 and 8.5 with zero diagnostics. Cookies use HTTPS-aware Secure, requests from other sites are blocked, and Apache limits access to the controller endpoint.
 
