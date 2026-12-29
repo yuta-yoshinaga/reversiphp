@@ -13,6 +13,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 require_once("../Controller/ReversiWebController.php");
+require_once("../Controller/GameCookie.php");
 
 ////////////////////////////////////////////////////////////////////////////////
 ///	@class			TestWholeGame
@@ -126,6 +127,15 @@ class TestWholeGame
 			$this->applyEvents($events, $screen);
 			$play = $session->load();
 			if ($moveNo % 5 === 0 && $play->getmGameEndSts() == 0) {
+				$restored = (new GameCookie())->decode((new GameCookie())->encode($play));
+				if (!($restored instanceof ReversiPlay) || $restored->getmCurColor() !== $play->getmCurColor() || $restored->getmReversi()->getmMasuSts() !== $play->getmReversi()->getmMasuSts() || $restored->getmReversi()->getHistoryCnt() !== $play->getmReversi()->getHistoryCnt()) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'game cookie round trip differs'));
+				for ($historyNo = 0; $restored instanceof ReversiPlay && $historyNo < $play->getmReversi()->getHistoryCnt(); $historyNo++) {
+					$originalHistory = $play->getmReversi()->getHistory($historyNo);
+					$restoredHistory = $restored->getmReversi()->getHistory($historyNo);
+					$originalPoint = $originalHistory->getPoint();
+					$restoredPoint = $restoredHistory->getPoint();
+					if ($originalHistory->getColor() !== $restoredHistory->getColor() || $originalPoint->gety() !== $restoredPoint->gety() || $originalPoint->getx() !== $restoredPoint->getx()) return array('ok' => false, 'moves' => $moveNo, 'difference' => $this->where($size, $seed, $moveNo, 'game cookie history differs'));
+				}
 				$redraw = $controller->handle(array('func' => 'redraw'));
 				$redrawnScreen = array();
 				$this->applyEvents(json_decode($redraw['body'], true)['callbacks']['funcs'], $redrawnScreen);

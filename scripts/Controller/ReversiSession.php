@@ -13,6 +13,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 require_once("../Model/ReversiPlay.php");
+require_once("GameCookie.php");
 
 ////////////////////////////////////////////////////////////////////////////////
 ///	@class			ReversiSession
@@ -32,9 +33,7 @@ class ReversiSession
 	{
 		if (!isset($_SESSION)) {
 			$cookieParams = session_get_cookie_params();
-			$https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower($_SERVER['HTTPS']) !== 'off';
-			$forwardedHttps = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
-			$cookieParams['secure'] = $https || $forwardedHttps;
+			$cookieParams['secure'] = $this->isSecure();
 			session_set_cookie_params($cookieParams);
 			session_start();
 		}
@@ -49,10 +48,9 @@ class ReversiSession
 	////////////////////////////////////////////////////////////////////////////////
 	public function load()
 	{
-		if (!isset($_SESSION['ReversiPlay']) || !($_SESSION['ReversiPlay'] instanceof ReversiPlay)) {
-			return NULL;
-		}
-		return $_SESSION['ReversiPlay'];
+		if (isset($_SESSION['ReversiPlay']) && $_SESSION['ReversiPlay'] instanceof ReversiPlay) return $_SESSION['ReversiPlay'];
+		if (isset($_COOKIE['reversi-game'])) return (new GameCookie())->decode($_COOKIE['reversi-game']);
+		return NULL;
 	}
 
 	////////////////////////////////////////////////////////////////////////////////
@@ -66,6 +64,19 @@ class ReversiSession
 	public function save($reversiPlay)
 	{
 		$_SESSION['ReversiPlay'] = $reversiPlay;
+		$value = (new GameCookie())->encode($reversiPlay);
+		$path = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/scripts/Controller/index.php';
+		$options = array('expires' => $value === '' ? time() - 3600 : time() + 30 * 24 * 60 * 60, 'path' => $path, 'secure' => $this->isSecure(), 'httponly' => true, 'samesite' => 'Lax');
+		if ($value !== '') setcookie('reversi-game', $value, $options);
+		else if (isset($_COOKIE['reversi-game'])) setcookie('reversi-game', '', $options);
+	}
+
+	/// @brief HTTPS 接続か判定
+	private function isSecure()
+	{
+		$https = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower($_SERVER['HTTPS']) !== 'off';
+		$forwardedHttps = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https';
+		return $https || $forwardedHttps;
 	}
 
 	////////////////////////////////////////////////////////////////////////////////

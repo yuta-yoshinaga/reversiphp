@@ -82,9 +82,11 @@ check_security_headers '404'
 
 # Forwarded HTTPS sets Secure while the local HTTP path leaves it off; php.ini attributes remain.
 rm -f "$tmp/jar"
-code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -c "$tmp/jar" -H 'X-Forwarded-Proto: https' -d func=reset "$api")
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -c "$tmp/jar" -H 'X-Forwarded-Proto: https' -d func=setSetting -d 'para[mMode]=1' -d 'para[mMasuCnt]=6' "$api")
 cookie=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: PHPSESSID=[^;]*; //Ip')
 case "${cookie,,}" in *secure*httponly*samesite=lax*) ok 'HTTPS cookie keeps Secure, HttpOnly, and SameSite=Lax' ;; *) ng "HTTPS cookie attributes are '$cookie'" ;; esac
+secure_game=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: reversi-game=[^;]*; //Ip')
+case "${secure_game,,}" in expires=*\;\ max-age=2592000\;\ path=/scripts/controller/index.php\;\ secure\;\ httponly\;\ samesite=lax*) ok 'HTTPS game cookie has expected attributes and max-age' ;; *) ng "HTTPS game cookie attributes are '$secure_game'" ;; esac
 rm -f "$tmp/jar"
 code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -c "$tmp/jar" -d func=reset "$api")
 cookie=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: PHPSESSID=[^;]*; //Ip')
@@ -100,6 +102,9 @@ for spec in 'Sec-Fetch-Site: same-origin' "Origin: $base"; do
   code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -H "$spec" -d func=setSetting -d 'para[mMasuCnt]=6' "$api")
   if [ "$code" = 200 ]; then ok "allows $spec"; else ng "$spec answered $code"; fi
 done
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -d func=redraw "$api")
+if [ "$code" = 409 ] && ! grep -qi '^Set-Cookie: reversi-game=' "$tmp/head"; then ok '409 without a session does not set the game cookie'; else ng "sessionless redraw answered $code or set the game cookie"; fi
+
 for path in /scripts/Model/Reversi.php /scripts/Controller/ReversiSession.php; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "$base$path")
   if [ "$code" = 403 ]; then ok "denies $path"; else ng "$path answered $code"; fi
@@ -133,6 +138,37 @@ code=$(status -d func=reversiPlay -d y=1 -d x=3 "$api")
 count=$(draws)
 if [ "$code" = 200 ] && [ "$count" = 2 ]; then ok 'plays a move in the stored game'; else ng "a move answered $code with $count stones"; fi
 
+# The game cookie restores a game without the PHP session cookie.
+game_cookie=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: reversi-game=\([^;]*\);.*/\1/Ip')
+game_attrs=$(tr -d '\r' <"$tmp/head" | sed -n 's/^Set-Cookie: reversi-game=[^;]*; //Ip')
+case "${game_attrs,,}" in expires=*\;\ max-age=2592000\;\ path=/scripts/controller/index.php\;\ httponly\;\ samesite=lax*) ok 'game cookie has path, HttpOnly, and SameSite=Lax' ;; *) ng "game cookie attributes are '$game_attrs'" ;; esac
+case "${game_attrs,,}" in *secure*) ng 'HTTP game cookie unexpectedly has Secure' ;; esac
+status -d func=redraw "$api" >/dev/null
+cp "$tmp/body" "$tmp/session-redraw"
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -H "Cookie: reversi-game=$game_cookie" -d func=redraw "$api")
+if [ "$code" = 200 ] && python3 -I - "$tmp/session-redraw" "$tmp/body" <<'PY_COMPARE'
+import json, sys
+left=json.load(open(sys.argv[1]))['callbacks'].get('funcs', [])
+right=json.load(open(sys.argv[2]))['callbacks'].get('funcs', [])
+def selected(items): return [(x.get('func'), x.get('param1'), x.get('param2'), x.get('param3')) for x in items if x.get('func') in ('DrawSingle', 'Moves')]
+raise SystemExit(0 if selected(left)==selected(right) else 1)
+PY_COMPARE
+then ok 'game cookie restores the board without PHPSESSID'; else ng "game cookie redraw answered $code or changed the board"; fi
+cp "$tmp/body" "$tmp/game-redraw"
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -H "Cookie: reversi-game=$game_cookie" -d func=reversiPlay -d y=1 -d x=2 "$api")
+if [ "$code" = 200 ] && python3 -I - "$tmp/game-redraw" "$tmp/body" <<'PY_MOVE'
+import json, sys
+
+def moves(path):
+    funcs=json.load(open(path))['callbacks'].get('funcs', [])
+    return [str(item.get('param1', '')) for item in funcs if item.get('func') == 'Moves']
+old, new = moves(sys.argv[1]), moves(sys.argv[2])
+raise SystemExit(0 if len(old) == 1 and len(new) == 1 and len(new[0]) > len(old[0]) else 1)
+PY_MOVE
+then ok 'legal move after game-cookie redraw adds a move'; else ng "move after game-cookie redraw answered $code or Moves did not grow"; fi
+code=$(curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -H 'Cookie: reversi-game=damaged' -d func=redraw "$api")
+if [ "$code" = 409 ] && ! grep -qi '500' "$tmp/head"; then ok 'damaged game cookie gives 409'; else ng "damaged game cookie answered $code"; fi
+
 code=$(status -d func=setSetting -d 'para[mMasuCnt]=1000' "$api")
 count=$(size)
 if [ "$code" = 200 ] && [ "$count" = 64 ]; then ok 'ignores an impossible board size'; else ng "board size 1000 answered $code with $count squares"; fi
@@ -147,7 +183,7 @@ replay() {
   local name=$1; shift
   echo "## $name"
   curl -s -m 10 -D "$tmp/head" -o "$tmp/body" -b "$tmp/jar" -c "$tmp/jar" "$@" "$api"
-  tr -d '\r' <"$tmp/head" | grep -iE '^(HTTP|Access-Control|Content-Type|Set-Cookie):?' | sed -E 's/PHPSESSID=[^;]+/PHPSESSID=*/'
+  tr -d '\r' <"$tmp/head" | grep -iE '^(HTTP|Access-Control|Content-Type|Set-Cookie):?' | grep -iv '^Set-Cookie: reversi-game=' | sed -E 's/PHPSESSID=[^;]+/PHPSESSID=*/'
   # One drawing instruction per line keeps differences readable.
   sed 's/},{/},\n{/g' "$tmp/body"
   echo
