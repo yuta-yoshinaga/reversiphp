@@ -24,7 +24,7 @@ docker pull php:8.5-cli-alpine
 
 Use `.claude/scripts/php.sh` as the PHP entry point. It uses host PHP when present, otherwise the already available `php:8.5-cli-alpine` Docker image. It never pulls automatically; install that image with `docker pull php:8.5-cli-alpine`. If neither PHP nor the image is available, it exits 127. The host PHP version is not fixed by the project.
 
-Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 11).
+Use `.claude/scripts/run-tests.sh` to determine test success. `scripts/Test/Test.php` exits 0 even when cases fail. Tests rely on running with `scripts/Test` as the working directory because of relative `require` paths. Add a new test class to `scripts/Test/Test.php` and update the expected suite count in `.claude/scripts/run-tests.sh` (currently 12).
 
 Available Make targets are `test`, `lint`, `hooks-test`, `check`, `shared-page`, and `run`. `lint` runs `php -l`. `run` defaults to port 8080 and binds to 127.0.0.1. Hooks also require `jq` and `python3`. Helper scripts run Python with `python3 -I` so that files in the current directory are not imported. All cases pass on PHP 8.4 and 8.5 with zero diagnostics. Cookies use HTTPS-aware Secure, requests from other sites are blocked, and Apache limits access to the controller endpoint.
 
@@ -35,7 +35,7 @@ Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (s
 - Keep tests deterministic. `scripts/Model/ReversiPlay.php` uses `rand()` for CPU moves. Arrange board states directly with the confirmed `Reversi::setMasuStsForcibly()` method instead of relying on random play.
 - Preserve the existing tab indentation, `///` comment headers, and each file's current line endings. Check line endings with `git ls-files --eol`; many files use CRLF.
 - `scripts/` contains application code, not helper scripts. Put development helpers under `.claude/scripts/`.
-- API documentation is generated from `Doxygen/Doxyfile.doxy` by `.github/workflows/pages.yml` and published on every push to `develop`. Do not commit generated `_site/`. Published API documentation: https://yuta-yoshinaga.github.io/reversiphp/
+- API documentation is generated from `Doxygen/Doxyfile.doxy` by `.github/workflows/api-docs.yml` and published on every push to `develop`. It leaves out `scripts/Test`, and a class, member or parameter without a description fails the build, so give every new one a `/// @brief` line. Do not commit generated `_site/`. Published API documentation: https://yuta-yoshinaga.github.io/reversiphp/
 - CodeQL checks JavaScript and GitHub Actions; it does not support PHP.
 
 ## Git

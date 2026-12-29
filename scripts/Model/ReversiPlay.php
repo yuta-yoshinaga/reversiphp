@@ -27,7 +27,9 @@ require_once("ReversiSearch.php");
 class ReversiPlay
 {
 	// 1 手で調べるマス数の上限。時間でなく作業量で数えるので、どの環境でも同じ手になる。
+	/// @brief CPU の探索作業量の上限（1 回の要求で続けて打つたびに半分にする）
 	private const CPU_SEARCH_BUDGET = 100000;
+	/// @brief 「やや強い」の探索作業量の上限（盤の 1 マスあたり）
 	private const FAIR_BUDGET_PER_SQUARE = 100;
 	// #region メンバ変数
 	private $_mReversi;										//!< リバーシクラス
@@ -51,61 +53,96 @@ class ReversiPlay
 	// #endregion
 
 	// #region プロパティ
+	/// @brief リバーシクラスを返す
 	public function getmReversi(){ return $this->_mReversi; }
+	/// @brief リバーシクラスを設定する
 	public function setmReversi($_mReversi){ $this->_mReversi = $_mReversi; }
 
+	/// @brief リバーシ設定クラスを返す
 	public function getmSetting(){ return $this->_mSetting; }
+	/// @brief リバーシ設定クラスを設定する
 	public function setmSetting($_mSetting){ $this->_mSetting = $_mSetting; }
 
+	/// @brief 現在の色を返す
 	public function getmCurColor(){ return $this->_mCurColor; }
+	/// @brief 現在の色を設定する
 	public function setmCurColor($_mCurColor){ $this->_mCurColor = $_mCurColor; }
 
+	/// @brief CPU用ワークを返す
 	public function getmCpu(){ return $this->_mCpu; }
+	/// @brief CPU用ワークを設定する
 	public function setmCpu($_mCpu){ $this->_mCpu = $_mCpu; }
 
+	/// @brief CPU用角マスワークを返す
 	public function getmEdge(){ return $this->_mEdge; }
+	/// @brief CPU用角マスワークを設定する
 	public function setmEdge($_mEdge){ $this->_mEdge = $_mEdge; }
 
+	/// @brief 黒のパス有効フラグを返す
 	public function getmPassEnaB(){ return $this->_mPassEnaB; }
+	/// @brief 黒のパス有効フラグを設定する
 	public function setmPassEnaB($_mPassEnaB){ $this->_mPassEnaB = $_mPassEnaB; }
 
+	/// @brief 白のパス有効フラグを返す
 	public function getmPassEnaW(){ return $this->_mPassEnaW; }
+	/// @brief 白のパス有効フラグを設定する
 	public function setmPassEnaW($_mPassEnaW){ $this->_mPassEnaW = $_mPassEnaW; }
 
+	/// @brief ゲーム終了ステータスを返す
 	public function getmGameEndSts(){ return $this->_mGameEndSts; }
+	/// @brief ゲーム終了ステータスを設定する
 	public function setmGameEndSts($_mGameEndSts){ $this->_mGameEndSts = $_mGameEndSts; }
 
+	/// @brief プレイロックを返す
 	public function getmPlayLock(){ return $this->_mPlayLock; }
+	/// @brief プレイロックを設定する
 	public function setmPlayLock($_mPlayLock){ $this->_mPlayLock = $_mPlayLock; }
+	/// @brief 待った使用フラグを返す
 	public function getmUndone(){ return $this->_mUndone; }
+	/// @brief 待った使用フラグを設定する
 	public function setmUndone($_mUndone){ $this->_mUndone = $_mUndone; }
 
+	/// @brief メッセージコールバックを返す
 	public function getViewMsgDlg(){ return $this->_viewMsgDlg; }
+	/// @brief メッセージコールバックを設定する
 	public function setViewMsgDlg($_viewMsgDlg){ $this->_viewMsgDlg = $_viewMsgDlg; }
 
+	/// @brief 描画コールバックを返す
 	public function getDrawSingle(){ return $this->_drawSingle; }
+	/// @brief 描画コールバックを設定する
 	public function setDrawSingle($_drawSingle){ $this->_drawSingle = $_drawSingle; }
 
+	/// @brief 現在の色メッセージコールバックを返す
 	public function getCurColMsg(){ return $this->_curColMsg; }
+	/// @brief 現在の色メッセージコールバックを設定する
 	public function setCurColMsg($_curColMsg){ $this->_curColMsg = $_curColMsg; }
 
+	/// @brief 現在のステータスメッセージコールバックを返す
 	public function getCurStsMsg(){ return $this->_curStsMsg; }
+	/// @brief 現在のステータスメッセージコールバックを設定する
 	public function setCurStsMsg($_curStsMsg){ $this->_curStsMsg = $_curStsMsg; }
 
+	/// @brief ウェイトコールバックを返す
 	public function getWait(){ return $this->_wait; }
+	/// @brief ウェイトコールバックを設定する
 	public function setWait($_wait){ $this->_wait = $_wait; }
+	/// @brief 最後の着手コールバックを返す
 	public function getLastMove(){ return $this->_lastMove; }
+	/// @brief 最後の着手コールバックを設定する
 	public function setLastMove($_lastMove){ $this->_lastMove = $_lastMove; }
+	/// @brief 対局結果コールバックを返す
 	public function getGameResult(){ return $this->_gameResult; }
+	/// @brief 対局結果コールバックを設定する
 	public function setGameResult($_gameResult){ $this->_gameResult = $_gameResult; }
+	/// @brief 棋譜コールバックを返す
 	public function getMoves(){ return $this->_moves; }
+	/// @brief 棋譜コールバックを設定する
 	public function setMoves($_moves){ $this->_moves = $_moves; }
 	// #endregion
 
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				__construct()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
@@ -158,7 +195,6 @@ class ReversiPlay
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			デストラクタ
 	///	@fn				__destruct()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
@@ -170,7 +206,6 @@ class ReversiPlay
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			シリアライズ
 	///	@fn				__sleep()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
@@ -743,6 +778,7 @@ class ReversiPlay
 	///	@fn				searchCpuMove($color, $move)
 	///	@param[in]		$color		CPU 色
 	///	@param[in]		$move		探索手数
+	///	@param[in]		$budget		探索作業量の上限（省略時は cpuBudget() の値）
 	///	@return			着手座標 [y, x] または NULL
 	////////////////////////////////////////////////////////////////////////////////
 	private function searchCpuMove($color, $move, $budget = NULL)

@@ -44,55 +44,89 @@ class ReversiSetting
 	// #endregion
 
 	// #region プロパティ
+	/// @brief 現在の対局モードを返す
 	public function getmMode(){ return $this->_mMode; }
+	/// @brief 現在の対局モードを設定する
 	public function setmMode($_mMode){ $this->_mMode = $_mMode; }
 
+	/// @brief CPU の強さを返す
 	public function getmType(){ return $this->_mType; }
+	/// @brief CPU の強さを設定する
 	public function setmType($_mType){ $this->_mType = $_mType; }
 
+	/// @brief プレイヤーの石色を返す
 	public function getmPlayer(){ return $this->_mPlayer; }
+	/// @brief プレイヤーの石色を設定する
 	public function setmPlayer($_mPlayer){ $this->_mPlayer = $_mPlayer; }
 
+	/// @brief アシスト機能の有無を返す
 	public function getmAssist(){ return $this->_mAssist; }
+	/// @brief アシスト機能の有無を設定する
 	public function setmAssist($_mAssist){ $this->_mAssist = $_mAssist; }
 
+	/// @brief 対局速度を返す
 	public function getmGameSpd(){ return $this->_mGameSpd; }
+	/// @brief 対局速度を設定する
 	public function setmGameSpd($_mGameSpd){ $this->_mGameSpd = $_mGameSpd; }
 
+	/// @brief 終局アニメーションの有無を返す
 	public function getmEndAnim(){ return $this->_mEndAnim; }
+	/// @brief 終局アニメーションの有無を設定する
 	public function setmEndAnim($_mEndAnim){ $this->_mEndAnim = $_mEndAnim; }
 
+	/// @brief 盤面サイズのメニュー値を返す
 	public function getmMasuCntMenu(){ return $this->_mMasuCntMenu; }
+	/// @brief 盤面サイズのメニュー値を設定する
 	public function setmMasuCntMenu($_mMasuCntMenu){ $this->_mMasuCntMenu = $_mMasuCntMenu; }
 
+	/// @brief 縦横のマス数を返す
 	public function getmMasuCnt(){ return $this->_mMasuCnt; }
+	/// @brief 縦横のマス数を設定する
 	public function setmMasuCnt($_mMasuCnt){ $this->_mMasuCnt = $_mMasuCnt; }
 
+	/// @brief CPU 対局時の待機時間（ミリ秒）を返す
 	public function getmPlayCpuInterVal(){ return $this->_mPlayCpuInterVal; }
+	/// @brief CPU 対局時の待機時間（ミリ秒）を設定する
 	public function setmPlayCpuInterVal($_mPlayCpuInterVal){ $this->_mPlayCpuInterVal = $_mPlayCpuInterVal; }
 
+	/// @brief 描画間隔（ミリ秒）を返す
 	public function getmPlayDrawInterVal(){ return $this->_mPlayDrawInterVal; }
+	/// @brief 描画間隔（ミリ秒）を設定する
 	public function setmPlayDrawInterVal($_mPlayDrawInterVal){ $this->_mPlayDrawInterVal = $_mPlayDrawInterVal; }
 
+	/// @brief 終局アニメーションの描画間隔（ミリ秒）を返す
 	public function getmEndDrawInterVal(){ return $this->_mEndDrawInterVal; }
+	/// @brief 終局アニメーションの描画間隔（ミリ秒）を設定する
 	public function setmEndDrawInterVal($_mEndDrawInterVal){ $this->_mEndDrawInterVal = $_mEndDrawInterVal; }
 
+	/// @brief 終局アニメーションの間隔（ミリ秒）を返す
 	public function getmEndInterVal(){ return $this->_mEndInterVal; }
+	/// @brief 終局アニメーションの間隔（ミリ秒）を設定する
 	public function setmEndInterVal($_mEndInterVal){ $this->_mEndInterVal = $_mEndInterVal; }
 
+	/// @brief 画面テーマを返す
 	public function getmTheme(){ return $this->_mTheme; }
+	/// @brief 画面テーマを設定する
 	public function setmTheme($_mTheme){ $this->_mTheme = $_mTheme; }
 
+	/// @brief プレイヤー 1 の色を返す
 	public function getmPlayerColor1(){ return $this->_mPlayerColor1; }
+	/// @brief プレイヤー 1 の色を設定する
 	public function setmPlayerColor1($_mPlayerColor1){ $this->_mPlayerColor1 = $_mPlayerColor1; }
 
+	/// @brief プレイヤー 2 の色を返す
 	public function getmPlayerColor2(){ return $this->_mPlayerColor2; }
+	/// @brief プレイヤー 2 の色を設定する
 	public function setmPlayerColor2($_mPlayerColor2){ $this->_mPlayerColor2 = $_mPlayerColor2; }
 
+	/// @brief 背景色を返す
 	public function getmBackGroundColor(){ return $this->_mBackGroundColor; }
+	/// @brief 背景色を設定する
 	public function setmBackGroundColor($_mBackGroundColor){ $this->_mBackGroundColor = $_mBackGroundColor; }
 
+	/// @brief 枠線の色を返す
 	public function getmBorderColor(){ return $this->_mBorderColor; }
+	/// @brief 枠線の色を設定する
 	public function setmBorderColor($_mBorderColor){ $this->_mBorderColor = $_mBorderColor; }
 
 	// #endregion
@@ -100,7 +134,6 @@ class ReversiSetting
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			コンストラクタ
 	///	@fn				__construct()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///
@@ -162,7 +195,6 @@ class ReversiSetting
 	////////////////////////////////////////////////////////////////////////////////
 	///	@brief			デストラクタ
 	///	@fn				__destruct()
-	///	@return			ありません
 	///	@author			Yuta Yoshinaga
 	///	@date			2018.03.02
 	///

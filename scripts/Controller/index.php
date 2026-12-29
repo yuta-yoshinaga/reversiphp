@@ -18,6 +18,7 @@ require_once("RequestOrigin.php");
 require_once("ReversiSession.php");
 require_once("ReversiWebController.php");
 
+/// @cond
 // *** PHP 警告表示 OFF *** //
 ini_set("display_errors", "Off");
 // *** 内部文字エンコーディングを *** //
@@ -41,5 +42,6 @@ foreach ($response['headers'] as $name => $value) {
 }
 echo $response['body'];
 $session->close();
+/// @endcond
 
 ?>
