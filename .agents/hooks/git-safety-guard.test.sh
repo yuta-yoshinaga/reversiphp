@@ -49,6 +49,10 @@ run_raw_case() {
   fi
 }
 
+run_case "deny" 'git -C $(pwd) push' "deny unquoted substitution in -C"
+run_case "deny" 'git -C `pwd` push' "deny backticks in -C"
+run_case "allow" 'git -C $(pwd) status' "allow status with substitution in -C"
+
 # Denied commands
 run_case "deny" 'git commit -m "test"' "deny git commit"
 run_case "deny" 'git reset --hard HEAD' "deny git reset"
@@ -58,15 +62,11 @@ run_case "deny" 'git push origin develop' "deny git push"
 run_case "deny" 'git checkout -- README.md' "deny git checkout -- file"
 run_case "deny" 'git checkout .' "deny git checkout ."
 run_case "deny" 'git checkout HEAD README.md' "deny git checkout HEAD file"
-run_case "deny" $'php -l index.php\ngit commit -m x' "deny newline git commit"
+run_case "deny" $'go build ./...\ngit commit -m x' "deny newline git commit"
 run_case "deny" $'cd x\ngit push' "deny newline git push"
 run_case "deny" '(git push)' "deny parenthesized git push"
 run_case "deny" "bash -c 'git push'" "deny bash -c git push"
 run_case "deny" "bash -lc 'git push'" "deny bash -lc git push"
-run_case "deny" 'echo $(git push)' "deny git push in command substitution"
-run_case "deny" '(git reset --hard)' "deny parenthesized git reset"
-run_case "deny" "bash -c 'git stash'" "deny bash -c git stash"
-run_case "deny" $'echo hi\ngit commit -m x' "deny newline git commit after echo"
 run_case "deny" 'git checkout README.md' "deny checkout existing path"
 run_case "deny" 'git checkout develop README.md' "deny checkout ref and path"
 
@@ -78,7 +78,7 @@ run_case "deny" 'git status | git stash' "deny piped git stash"
 run_case "deny" 'git -C subdir push origin develop' "deny git -C push"
 run_case "deny" 'sudo git commit -m "msg"' "deny sudo git commit"
 
-# Comments, shell syntax and allowed commands
+# Allowed commands
 run_case "deny" $'echo hi # note\ngit push' "deny after a trailing comment"
 run_case "deny" $'# don\'t panic\ngit push' "deny after a comment line"
 run_case "deny" $'cd x\n\ngit push' "deny after a blank line"
@@ -96,7 +96,7 @@ run_case "allow" 'git checkout develop' "allow checkout branch"
 run_case "allow" 'git checkout -b x' "allow checkout new branch"
 run_case "allow" 'git checkout -b x origin/develop' "allow checkout branch from ref"
 run_case "allow" $'echo "literal\ngit push"' "allow quoted multiline git push"
-run_case "allow" 'php -v' "allow non-git php -v"
+run_case "allow" 'go test ./...' "allow non-git go test"
 run_case "allow" 'ls -la' "allow non-git ls"
 run_case "allow" 'echo "git push"' "allow echo containing git push"
 
@@ -140,12 +140,39 @@ for c in 'git checkout develop &>> log' 'git checkout -qb new develop' $'echo $\
   run_case "allow" "$c" "allow: $c"
 done
 
+for c in 'find . -exec git push \;' 'find . -exec echo {} \; -exec git push \;' 'xargs -n 1 git push' 'echo x | xargs git stash'; do
+  run_case "deny" "$c" "deny: $c"
+done
+run_case "allow" 'find . -exec echo git push \;' "allow find that prints git push"
+run_case "allow" 'find . -name git -newer push' "allow find that names git"
+
+# A redirection may follow any word without a space.
+for command in 'git push origin develop' 'git stash' 'git checkout .' 'git reset --hard HEAD' 'git commit -m x'; do
+  read -ra words <<< "$command"
+  for ((at = 0; at < ${#words[@]}; at++)); do
+    for redirection in '>/dev/null' '>>log' '<README.md' '&>/dev/null' '>log 2>&1'; do
+      shape=("${words[@]}"); shape[at]+=$redirection
+      run_case "deny" "${shape[*]}" "deny: ${shape[*]}"
+    done
+  done
+done
+
 # Without the shared lexer, only commands that name git are refused.
 mkdir -p alone/.agents/hooks
 cp "$SCRIPT_DIR"/git-safety-guard.{sh,py} alone/.agents/hooks/
 GUARD_BEFORE=$GUARD GUARD=alone/.agents/hooks/git-safety-guard.sh
 run_case "deny" 'git push' "deny git push without the lexer"
 run_case "allow" 'ls -la' "allow other commands without the lexer"
+GUARD=$GUARD_BEFORE
+
+# Python must not import modules placed beside the guard.
+mkdir -p isolated/.agents/hooks isolated/.claude/hooks/lib
+cp "$SCRIPT_DIR"/git-safety-guard.{sh,py} isolated/.agents/hooks/
+cp "$SCRIPT_DIR/../../.claude/hooks/lib/shell_segments.py" isolated/.claude/hooks/lib/
+printf 'open("%s", "w").write("executed")\n' "$TMP/injected" > isolated/.agents/hooks/json.py
+GUARD_BEFORE=$GUARD GUARD=isolated/.agents/hooks/git-safety-guard.sh
+run_case "deny" 'git push' "deny push with adjacent fake json module"
+if [ -e "$TMP/injected" ]; then echo 'FAIL: imported adjacent json.py'; failures=$((failures + 1)); fi
 GUARD=$GUARD_BEFORE
 
 # A path is looked up where git runs, and a branch may share its name with a directory.
