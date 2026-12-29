@@ -16,9 +16,13 @@ check() {
   if "$@"; then printf 'ok %s\n' "$name"; passed=$((passed + 1)); else printf 'not ok %s\n' "$name"; failed=$((failed + 1)); fi
 }
 expect_status() { expected=$1; shift; "$@" >/dev/null 2>&1; actual=$?; [ "$actual" -eq "$expected" ]; }
+suites=$(sed -n 's/.*"$end_count" -ne \([0-9]*\).*/\1/p' "$root/.claude/scripts/run-tests.sh")
 valid_output() {
-  printf '%s\n' '[TestReversiSetting] End 1 / 1 SUCCESS' '[TestReversiPoint] End 2 / 2 SUCCESS' '[TestReversiHistory] End 3 / 3 SUCCESS' '[TestReversiAnz] End 4 / 4 SUCCESS' '[TestReversi] End 5 / 5 SUCCESS' '[TestReversiPlay] End 6 / 6 SUCCESS' '[TestReversiSearch] End 7 / 7 SUCCESS' '[TestReversiWebController] End 8 / 8 SUCCESS' '[TestLayers] End 9 / 9 SUCCESS' 'execute [Test.php] now successed!'
+  local i
+  for ((i = 1; i <= suites; i++)); do printf '[TestSuite%s] End %s / %s SUCCESS\n' "$i" "$i" "$i"; done
+  printf 'execute [Test.php] now successed!\n'
 }
+check 'expected suite count matches Test.php' [ "$suites" = "$(grep -c -- '->test_run()' "$root/scripts/Test/Test.php")" ]
 cat > "$bin/php" <<'STUB'
 #!/usr/bin/env bash
 cat "$PHP_OUTPUT"
