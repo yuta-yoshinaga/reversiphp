@@ -28,7 +28,8 @@ set +e
 "$@" >"${backup}.mutated-output" 2>&1
 mutated_rc=$?
 cat "${backup}.mutated-output"
-failures=$(grep -c '\[Error\]' "${backup}.mutated-output" || true)
+# PHPUnit leaves out the counts that are zero.
+failures=$(grep '^Tests: ' "${backup}.mutated-output" | tail -n 1 | grep -oE '(Errors|Failures): [0-9]+' | awk '{ n += $2 } END { print n + 0 }')
 threshold=${MUTATION_MAX_FAILURES:-3}
 if (( failures > threshold )); then echo "WARNING: mutation caused $failures test case failures (limit $threshold); it may have crashed the suite." >&2; fi
 restore

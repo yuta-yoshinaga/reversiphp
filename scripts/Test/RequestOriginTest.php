@@ -1,56 +1,25 @@
 <?php
 
 ////////////////////////////////////////////////////////////////////////////////
-///	@file			TestRequestOrigin.php
+///	@file			RequestOriginTest.php
 ///	@brief			リクエスト元判定テスト
-///	@author			Yuta Yoshinaga
-///	@date			2026.12.29
-///
-/// Copyright (c) 2026 Yuta Yoshinaga.
-///
-/// This software is released under the MIT License. See LICENSE.
-///
 ////////////////////////////////////////////////////////////////////////////////
 
-require_once("../Controller/RequestOrigin.php");
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../Controller/RequestOrigin.php';
 
 ////////////////////////////////////////////////////////////////////////////////
-///	@class			TestRequestOrigin
+///	@class			RequestOriginTest
 ///	@brief			リクエスト元の判定を確認するクラス
-///
 ////////////////////////////////////////////////////////////////////////////////
-class TestRequestOrigin
+final class RequestOriginTest extends TestCase
 {
-	private $allCnt = 0;
-	private $curCnt = 0;
-
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			全ケース実行
-	///	@fn				test_run()
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
-	public function test_run()
+	/// リクエスト元判定の各ケースを返す。
+	public static function crossSiteCases(): array
 	{
-		$this->allCnt = 0;
-		$this->curCnt = 0;
-		echo "[TestRequestOrigin] Start\n";
-		$this->runCases();
-		$result = $this->allCnt === $this->curCnt ? "SUCCESS" : "FAILUR";
-		echo "[TestRequestOrigin] End $this->curCnt / $this->allCnt $result\n\n";
-	}
-
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			判定ケース実行
-	///	@fn				runCases()
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
-	private function runCases()
-	{
-		$cases = array(
+		return array(
 			'sec-fetch same-origin allowed' => array(array('HTTP_SEC_FETCH_SITE' => 'same-origin', 'HTTP_ORIGIN' => 'https://evil.example', 'HTTP_HOST' => 'game.example'), false),
 			'sec-fetch none allowed' => array(array('HTTP_SEC_FETCH_SITE' => 'none'), false),
 			'sec-fetch cross-site refused' => array(array('HTTP_SEC_FETCH_SITE' => 'cross-site'), true),
@@ -67,30 +36,12 @@ class TestRequestOrigin
 			'origin without host refused' => array(array('HTTP_ORIGIN' => 'https:///path', 'HTTP_HOST' => 'game.example'), true),
 			'origin without host header refused' => array(array('HTTP_ORIGIN' => 'https://game.example'), true),
 		);
-		foreach ($cases as $name => $case) {
-			$this->check(RequestOrigin::isCrossSite($case[0]) === $case[1], $name);
-		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			結果を記録
-	///	@fn				check($passed, $name)
-	///	@param[in]		$passed	結果
-	///	@param[in]		$name	ケース名
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2026.12.29
-	////////////////////////////////////////////////////////////////////////////////
-	private function check($passed, $name)
+	/// 各ヘッダー条件で他サイト判定の結果を確認する。
+	#[DataProvider('crossSiteCases')]
+	public function testIsCrossSite(array $server, bool $expected): void
 	{
-		$this->allCnt++;
-		if ($passed) {
-			$this->curCnt++;
-			echo " - [OK] $name\n";
-		} else {
-			echo " - [Error] $name\n";
-		}
+		self::assertSame($expected, RequestOrigin::isCrossSite($server));
 	}
 }
-
-?>
