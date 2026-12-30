@@ -9,4 +9,4 @@ globs: ["**/*.php"]
 - Keep tests deterministic. CPU moves use `rand()` in `scripts/Model/ReversiPlay.php`; construct board states using the confirmed `Reversi::setMasuStsForcibly()` method.
 - Review `ReversiPlay::__sleep()` when adding properties because it controls session serialization.
 - Preserve existing tab indentation, `///` comment headers, and line endings. Check tracked line endings with `git ls-files --eol`.
-- There is no configured formatter, static analyzer, or coverage tool.
+- There is no configured formatter or static analyzer. Line coverage is checked by `.claude/scripts/coverage.sh`; CI runs it on PHP 8.5.

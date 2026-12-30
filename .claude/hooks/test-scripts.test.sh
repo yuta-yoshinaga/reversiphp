@@ -48,7 +48,7 @@ printf 'Deprecated: sample in /app/a.php on line 3\nOK (12 tests, 60 assertions)
 check 'run tests rejects a diagnostic while loading' expect_status 1 bash "$fixture/.claude/scripts/run-tests.sh"
 printf 'no success summary\n' > "$PHP_OUTPUT"
 check 'run tests allows list mode without OK summary' expect_status 0 bash "$fixture/.claude/scripts/run-tests.sh" --list-tests
-check 'run tests passes arguments to PHP' grep -Fx -- '-d display_errors=1 -d error_reporting=-1 ../../vendor/bin/phpunit -c ../../phpunit.xml --list-tests' "$PHP_ARGS"
+check 'run tests passes arguments to PHP' grep -Fx -- '-d display_errors=1 -d error_reporting=-1 -d pcov.directory=../.. -d pcov.exclude=~/(vendor|Test)/~ ../../vendor/bin/phpunit -c ../../phpunit.xml --list-tests' "$PHP_ARGS"
 check 'run tests runs PHPUnit from scripts/Test' grep -Fx -- "$fixture/scripts/Test" "$PHP_CWD"
 printf '%s\n' '<?php final class ReversiPointTest extends TestCase {}' > "$fixture/scripts/Test/ReversiPointTest.php"
 check 'test class naming check accepts matching PHPUnit class' expect_status 0 bash "$fixture/.claude/scripts/run-tests.sh" --list-tests
