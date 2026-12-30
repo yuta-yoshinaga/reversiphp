@@ -33,7 +33,8 @@ fi
 output=$(mktemp)
 trap 'rm -f "$output"' EXIT
 set +e
-"$script_dir/php.sh" -d display_errors=1 -d error_reporting=-1 ../../vendor/bin/phpunit -c ../../phpunit.xml "$@" >"$output" 2>&1
+# PCOV watches only the working directory by default, which would report 0%.
+"$script_dir/php.sh" -d display_errors=1 -d error_reporting=-1 -d pcov.directory=../.. -d 'pcov.exclude=~/(vendor|Test)/~' ../../vendor/bin/phpunit -c ../../phpunit.xml "$@" >"$output" 2>&1
 status=$?
 set -e
 cat "$output"

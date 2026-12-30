@@ -1,4 +1,4 @@
-.PHONY: run test install lint hooks-test check shared-page
+.PHONY: run test install lint hooks-test check shared-page coverage
 
 PORT ?= 8080
 
@@ -21,3 +21,6 @@ check: lint test hooks-test
 
 shared-page:
 	bash .claude/scripts/shared-page.sh check
+
+coverage:
+	bash .claude/scripts/coverage.sh

@@ -84,6 +84,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 |---|---|
 | `bash .claude/scripts/composer.sh install` | PHPUnit のインストール（初回のみ） |
 | `bash .claude/scripts/run-tests.sh` | テスト |
+| `bash .claude/scripts/coverage.sh` | 行カバレッジ |
 | `bash .claude/scripts/lint.sh` | PHP の構文チェック |
 | `bash .claude/scripts/shared-page.sh check` | reversigo から取り込んだ画面の確認 |
 | `bash .claude/scripts/container-test.sh` | コンテナの動作確認（Docker が必要） |

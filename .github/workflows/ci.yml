@@ -65,10 +65,13 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: dom, mbstring, xml, xmlwriter
-          coverage: none
+          coverage: ${{ matrix.php == '8.5' && 'pcov' || 'none' }}
       - run: composer install --no-interaction --no-progress
       - run: bash .claude/scripts/lint.sh
       - run: bash .claude/scripts/run-tests.sh
+        if: matrix.php != '8.5'
+      - run: bash .claude/scripts/coverage.sh
+        if: matrix.php == '8.5'
 
   shared-page:
     name: Shared Page
