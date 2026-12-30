@@ -72,6 +72,6 @@ $files
 
 この PR を閉じると $tag は見送りになり、次の版が出たときに新しい PR が作られます。
 
-マージすると開発環境 https://reversiphp-dev.onrender.com/ に反映されます。
+\`develop\` にマージしても、本番 https://reversiphp.onrender.com/ にはまだ反映されません。\`master\` に反映したときに公開されます。
 EOF
 if [[ -n $open_pr ]]; then gh pr edit "$open_pr" --title "$title" --body-file "$body"; else gh pr create --base develop --head "$branch" --title "$title" --body-file "$body"; fi
