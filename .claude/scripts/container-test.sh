@@ -112,7 +112,7 @@ done
 
 # Page files keep their names across releases, so browsers must ask before reusing
 # one, and an unchanged file must not be sent again.
-for path in / /js/func.js /css/style.css /fonts/glyphicons-halflings-regular.woff2; do
+for path in / /js/func.js /css/style.css /css/bootstrap.min.css /images/preview.png; do
   for encoding in identity gzip; do
     status -H "Accept-Encoding: $encoding" "$base$path" >/dev/null
     cache=$(header Cache-Control); etag=$(header ETag)
