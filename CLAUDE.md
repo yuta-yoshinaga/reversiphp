@@ -56,3 +56,5 @@ Use Conventional Commits: `<type>[optional scope]: <description>`.
 - Pull request preparation and landing: `land-pr`.
 - Mutation testing: `mutation-proof`.
 - Review tests for assertions that can pass without checking behavior: `vacuous-test-hunter` agent.
+
+The Verify Deploy workflow checks production after pushes to `master` and daily. Render deploys `master` from the root Dockerfile; its Build Filter is `Dockerfile, .dockerignore, index.html, manifest.json, css/**, fonts/**, images/**, js/**, scripts/Controller/**, scripts/Model/**,`. Keep `scripts/verify-deploy.sh`'s site file list in sync with that filter. `/version` returns `RENDER_GIT_COMMIT` (or `unknown`) without creating a session. The Container job runs the pinned reversigo browser test through `.claude/scripts/browser-test.sh`.
