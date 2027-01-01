@@ -38,8 +38,8 @@ Run `git commit` as its own command, not after `cd` or `&&`: the commit gates (s
 
 - Keep tests deterministic. `scripts/Model/ReversiPlay.php` uses `rand()` for CPU moves. Arrange board states directly with the confirmed `Reversi::setMasuStsForcibly()` method instead of relying on random play.
 - Preserve the existing tab indentation, `///` comment headers, and each file's current line endings. Check line endings with `git ls-files --eol`; many files use CRLF.
-- `scripts/` contains application code, not helper scripts, except `scripts/shared-hooks.sh` and `scripts/shared-hooks.conf`, whose location is fixed by go_trumpcards. Put other development helpers under `.claude/scripts/`.
-- Files in `.claude/hooks/shared-hooks.manifest` are exact copies from go_trumpcards at the commit in `scripts/shared-hooks.conf`; CI fails when one differs. Fix them in go_trumpcards, then run `bash scripts/shared-hooks.sh sync <SHA>` with a commit of its `develop` branch and read the diff. PHP-specific checks belong in `php-syntax-guard.sh`.
+- `scripts/` contains application code, not helper scripts, except `scripts/shared-hooks.sh` and `scripts/shared-hooks.conf`, whose location is fixed by repo-standards. Put other development helpers under `.claude/scripts/`.
+- Files in `.claude/hooks/shared-hooks.manifest` are exact copies from repo-standards at the commit in `scripts/shared-hooks.conf`; CI fails when one differs. Fix them in repo-standards, then run `bash scripts/shared-hooks.sh sync <SHA>` with a commit of its `main` branch and read the diff. PHP-specific checks belong in `php-syntax-guard.sh`.
 - API documentation is generated from `Doxygen/Doxyfile.doxy` by `.github/workflows/api-docs.yml` and published on every push to `develop`. It leaves out `scripts/Test`, and a class, member or parameter without a description fails the build, so give every new one a `/// @brief` line. Do not commit generated `_site/`. Published API documentation: https://yuta-yoshinaga.github.io/reversiphp/
 - CodeQL checks JavaScript and GitHub Actions; it does not support PHP.
 
