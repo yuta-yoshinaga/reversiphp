@@ -27,7 +27,7 @@ require_once("ReversiSearch.php");
 class ReversiPlay
 {
 	// 1 手で調べるマス数の上限。時間でなく作業量で数えるので、どの環境でも同じ手になる。
-	/// @brief CPU の探索作業量の上限（1 回の要求で続けて打つたびに半分にする）
+	/// @brief CPU の探索作業量の上限（1 回の要求で続けて打つたびに半分にする）。reversigo は 30 万だが、PHP で測った応答の時間から 10 万にした。20 万にしても勝率はほぼ同じで、時間は約 2 倍になる
 	private const CPU_SEARCH_BUDGET = 100000;
 	/// @brief 「やや強い」の探索作業量の上限（盤の 1 マスあたり）
 	private const FAIR_BUDGET_PER_SQUARE = 100;
