@@ -19,13 +19,14 @@ RUN set -eux; \
 		echo 'Header setifempty Cache-Control no-cache'; \
 		echo 'Header always set X-Content-Type-Options nosniff'; \
 		echo 'Header always set Referrer-Policy same-origin'; \
+		echo 'Alias /version /var/www/html/scripts/Controller/version_endpoint.php'; \
 		echo '<Directory /var/www/html/scripts>'; \
 		echo 'Require all denied'; \
 		echo '</Directory>'; \
 		echo '<Directory /var/www/html/scripts/Controller>'; \
-		echo '<Files "index.php">'; \
+		echo '<FilesMatch "^(index|version_endpoint)\.php$">'; \
 		echo 'Require all granted'; \
-		echo '</Files>'; \
+		echo '</FilesMatch>'; \
 		echo '</Directory>'; \
 		echo 'RequestHeader edit* If-None-Match -gzip\" \"'; \
 	} > /etc/apache2/conf-available/reversi.conf; \

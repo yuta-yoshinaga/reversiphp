@@ -6,6 +6,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 image=reversiphp-container-test
 # A port other than the default proves that PORT is honoured.
 port=10000
+version=0123456789abcdef0123456789abcdef01234567
 cid=''
 tmp=$(mktemp -d)
 cleanup() {
@@ -15,7 +16,7 @@ cleanup() {
 trap cleanup EXIT
 
 docker build -q -t "$image" "$root" >/dev/null
-cid=$(docker run -d --memory 512m -e PORT="$port" -p "127.0.0.1::$port" "$image")
+cid=$(docker run -d --memory 512m -e PORT="$port" -e RENDER_GIT_COMMIT="$version" -p "127.0.0.1::$port" "$image")
 base="http://$(docker port "$cid" "$port" | head -1)"
 
 fail=0
@@ -28,6 +29,12 @@ for _ in $(seq 30); do
   sleep 0.5
 done
 if [ "$ready" -ne 1 ]; then docker logs "$cid" >&2; ng 'the page does not answer'; exit 1; fi
+
+version_body=$(curl -fsS "$base/version")
+if [ "$version_body" = "$version" ]; then ok '/version receives RENDER_GIT_COMMIT'; else ng "/version returned '$version_body'"; fi
+curl -s -m 10 -D "$tmp/head" -o /dev/null "$base/version"
+if grep -qi '^content-type: text/plain; charset=utf-8' "$tmp/head" && grep -qi '^cache-control: no-store' "$tmp/head" && ! grep -qi '^set-cookie:' "$tmp/head"; then ok '/version has plain text, no-store, and no cookie'; else ng '/version headers are incorrect'; fi
+if grep -Fixq 'X-Content-Type-Options: nosniff' <(tr -d '\r' <"$tmp/head") && grep -Fixq 'Referrer-Policy: same-origin' <(tr -d '\r' <"$tmp/head"); then ok '/version has security headers'; else ng '/version is missing security headers'; fi
 
 api="$base/scripts/Controller/index.php"
 status() { curl -s -m 10 -o "$tmp/body" -D "$tmp/head" -w '%{http_code}' -b "$tmp/jar" -c "$tmp/jar" "$@"; }
@@ -112,7 +119,7 @@ done
 
 # Page files keep their names across releases, so browsers must ask before reusing
 # one, and an unchanged file must not be sent again.
-for path in / /js/func.js /css/style.css /fonts/glyphicons-halflings-regular.woff2; do
+for path in / /js/func.js /css/style.css /css/bootstrap.min.css /images/preview.png; do
   for encoding in identity gzip; do
     status -H "Accept-Encoding: $encoding" "$base$path" >/dev/null
     cache=$(header Cache-Control); etag=$(header ETag)
