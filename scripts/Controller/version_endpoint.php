@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/Version.php';
+require_once('Version.php');
 $response = Version::response(getenv('RENDER_GIT_COMMIT'));
 http_response_code($response['status']);
 foreach ($response['headers'] as $name => $value) {

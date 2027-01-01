@@ -27,6 +27,8 @@ final class LayersTest extends TestCase
 		'ReversiJsonPresenter.php' => array('ReversiOutput.php'),
 		'ReversiInteractor.php' => array('../Model/ReversiPlay.php', 'ReversiOutput.php'),
 		'ReversiOutput.php' => array(),
+		'version_endpoint.php' => array('Version.php'),
+		'Version.php' => array(),
 	);
 
 	/// 名前を出してはいけないクラス。読み込まずに使っても検出する。
@@ -95,6 +97,8 @@ final class LayersTest extends TestCase
 			}
 			if ($file === 'index.php') {
 				$expected = array('$_POST', '$_SERVER', 'echo', 'exit', 'header()', 'http_response_code()');
+			} else if ($file === 'version_endpoint.php') {
+				$expected = array('echo', 'header()', 'http_response_code()');
 			} else if ($file === 'ReversiSession.php') {
 				$expected = array('$_COOKIE', '$_SERVER', '$_SESSION', 'session_get_cookie_params()', 'session_set_cookie_params()', 'session_start()', 'session_write_close()', 'setcookie()');
 			} else {
