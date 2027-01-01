@@ -1,0 +1,31 @@
+<?php
+
+////////////////////////////////////////////////////////////////////////////////
+///	@file			Version.php
+///	@brief			デプロイ版の HTTP 応答
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+///	@class			Version
+///	@brief			デプロイ版を返す応答を作るクラス
+////////////////////////////////////////////////////////////////////////////////
+class Version
+{
+	/// @brief コミット識別子を返す応答を作る。
+	public static function response($commit)
+	{
+		if (!is_string($commit) || $commit === '') {
+			$commit = 'unknown';
+		}
+		return array(
+			'status' => 200,
+			'headers' => array(
+				'Content-Type' => 'text/plain; charset=utf-8',
+				'Cache-Control' => 'no-store'
+			),
+			'body' => $commit . "\n"
+		);
+	}
+}
+
+?>
