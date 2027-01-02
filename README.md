@@ -107,6 +107,16 @@ PC に入れて遊ぶアプリもあります。
 
 `master` に反映すると、[本番環境](https://reversiphp.onrender.com/) が更新され、タグと [Release](https://github.com/yuta-yoshinaga/reversiphp/releases) が自動で作られます。
 
+## コントリビューション
+
+コントリビューション歓迎です！手順は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
+
+1. Fork する
+2. `develop` からブランチを作る (`git switch -c feat/amazing-feature`)
+3. コミットする (`git commit -m 'feat: add amazing feature'`)
+4. push する (`git push origin feat/amazing-feature`)
+5. `develop` へ Pull Request を送る
+
 ## ライセンス
 
 [MIT](LICENSE)
