@@ -1,8 +1,8 @@
 # ReversiPHP
 
 [![CI](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/yuta-yoshinaga/reversiphp/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversiphp)](https://github.com/yuta-yoshinaga/reversiphp/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/yuta-yoshinaga/reversiphp)](https://github.com/yuta-yoshinaga/reversiphp/releases/latest)
 
 ブラウザで遊べるリバーシです。ルールの判定と CPU の思考は、PHP で書いたサーバーが行います。
 
@@ -72,7 +72,7 @@ docker run --rm -p 127.0.0.1:8080:8080 reversiphp
 
 クラスと関数の説明は [API ドキュメント](https://yuta-yoshinaga.github.io/reversiphp/) で読めます。`develop` にマージするたびに更新されます。
 
-## ほかの言語の版
+## ほかの版
 
 同じリバーシを、ほかの言語でも作っています。
 
