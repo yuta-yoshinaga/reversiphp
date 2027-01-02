@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  # develop must finish: only there, every test runs for every change.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   container:
@@ -20,17 +21,23 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash .claude/scripts/container-test.sh
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: changes
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@b65de99a6d6b4763862b7748c5eb4a700201ae83
+      - if: steps.changes.outputs.product != 'false'
+        run: bash .claude/scripts/container-test.sh
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: yuta-yoshinaga/reversigo
           ref: b7e3b8bda8659556b21f7edee5ee48c221e86303 # e2e/live.js, PLAYERS
           path: reversigo
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.changes.outputs.product != 'false'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - name: Browser test
+      - if: steps.changes.outputs.product != 'false'
+        name: Browser test
         run: bash .claude/scripts/browser-test.sh reversiphp-container-test
   hook-tests:
     name: Hook Tests
@@ -71,18 +78,23 @@ jobs:
         php: ["8.4", "8.5"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up PHP
+      - id: changes
+        uses: yuta-yoshinaga/repo-standards/.github/actions/changes@b65de99a6d6b4763862b7748c5eb4a700201ae83
+      - if: steps.changes.outputs.product != 'false'
+        name: Set up PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: dom, mbstring, xml, xmlwriter
           coverage: ${{ matrix.php == '8.5' && 'pcov' || 'none' }}
-      - run: composer install --no-interaction --no-progress
-      - run: bash .claude/scripts/lint.sh
+      - if: steps.changes.outputs.product != 'false'
+        run: composer install --no-interaction --no-progress
+      - if: steps.changes.outputs.product != 'false'
+        run: bash .claude/scripts/lint.sh
       - run: bash .claude/scripts/run-tests.sh
-        if: matrix.php != '8.5'
+        if: matrix.php != '8.5' && steps.changes.outputs.product != 'false'
       - run: bash .claude/scripts/coverage.sh
-        if: matrix.php == '8.5'
+        if: matrix.php == '8.5' && steps.changes.outputs.product != 'false'
 
   shared-page:
     name: Shared Page
